@@ -306,13 +306,18 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
             "[CMD] Halt active inference stream",
             "[STATUS] Request full Council state",
             "[BIO] Syncing fresh PPG snapshot",
-            "[PULSE] Rhythm steady, proceeding with sprint"
+            "[PULSE] Rhythm steady, proceeding with sprint",
+            "[EXIT] Leave kiosk -> watch home"
         )
 
         AlertDialog.Builder(this)
             .setTitle("Tactile Macro Transmit")
             .setItems(macros) { _, which ->
                 val selected = macros[which]
+                if (selected.startsWith("[EXIT]")) {
+                    exitToWatchHome()
+                    return@setItems
+                }
                 client.sendMessage("COLIN_MACRO", selected) { result ->
                     runOnUiThread {
                         if (result.isSuccess) {
@@ -325,6 +330,35 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    /**
+     * Kiosk exit hatch: hand control back to the Wear OS home (Samsung SysUI).
+     * Colin remains the HOME-role app, so it resumes on next boot/crown.
+     * The task is deliberately NOT finished — the kiosk keeps its state and
+     * the sensor service keeps streaming while the user is in watch home.
+     */
+    private fun exitToWatchHome() {
+        haptic.tap()
+        try {
+            val intent = Intent().setClassName(
+                "com.samsung.android.wearable.sysui",
+                "com.google.android.clockwork.sysui.mainui.activity.SysUiActivity"
+            )
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(intent)
+        } catch (_: Exception) {
+            // fallback: generic HOME intent
+            try {
+                startActivity(
+                    Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+            } catch (_: Exception) {
+                haptic.errorPulse()
+            }
+        }
     }
 
     override fun onResume() {
