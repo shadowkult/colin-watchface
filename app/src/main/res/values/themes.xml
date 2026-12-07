@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.ColinCRT" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/crt_black</item>
+        <item name="android:textColor">@color/crt_phosphor_green</item>
+        <item name="android:statusBarColor">@color/crt_black</item>
+        <item name="android:navigationBarColor">@color/crt_black</item>
+    </style>
+</resources>

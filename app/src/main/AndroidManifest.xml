@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.sprawl.colin.terminal">
+
+    <!-- Hardened Hardware & Network Permissions -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.BODY_SENSORS" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <!-- Wear OS Hardware Form Factor -->
+    <uses-feature android:name="android.hardware.type.watch" />
+    <uses-feature android:name="android.hardware.sensor.heartrate" android:required="false" />
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="Colin Terminal"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ColinCRT"
+        android:usesCleartextTraffic="true">
+
+        <activity
+            android:name=".ColinTerminalActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="">
+            
+            <!-- Standard App Drawer Launcher Intent -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+            <!-- Kiosk / Home Replacement Intent: Allows replacing Samsung One UI Watch Face -->
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+
+        </activity>
+
+        <!-- Broadcast Receiver for External ADB / Automation Kicks & Messages -->
+        <receiver
+            android:name=".KickReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.sprawl.colin.KICK" />
+                <action android:name="com.sprawl.colin.MESSAGE" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>

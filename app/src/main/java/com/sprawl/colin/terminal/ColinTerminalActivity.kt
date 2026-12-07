@@ -1,0 +1,381 @@
+package com.sprawl.colin.terminal
+
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.BatteryManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognizerIntent
+import android.view.View
+import android.widget.Button
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import org.json.JSONArray
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * COLIN STANDALONE WATCH FACE & COMMS SURFACE (v3.0 SOTA)
+ * ==============================================================================
+ * Kiosk Home App for Samsung Galaxy Watch 6 (40mm / 44mm)
+ * Two Swappable Display Layers:
+ * - Layer 1: Ambient / Interactive Watch Face Dashboard
+ * - Layer 2: Full-Screen Monospace Transmission Reader
+ * ==============================================================================
+ */
+class ColinTerminalActivity : Activity(), SensorEventListener {
+
+    companion object {
+        private const val SPEECH_REQUEST_CODE = 1001
+    }
+
+    private lateinit var haptic: HapticEngine
+    private lateinit var client: RigClient
+
+    // Layer 1 Views (Watch Face)
+    private lateinit var layoutWatchFace: LinearLayout
+    private lateinit var tvClock: TextView
+    private lateinit var tvSocketStatus: TextView
+    private lateinit var tvBiometrics: TextView
+    private lateinit var boxIncomingMessage: LinearLayout
+    private lateinit var tvMsgHeader: TextView
+    private lateinit var tvMsgAuthor: TextView
+    private lateinit var tvMsgPreview: TextView
+    private lateinit var btnDictate: Button
+    private lateinit var btnMacros: Button
+
+    // Layer 2 Views (Full Reader)
+    private lateinit var layoutReaderView: LinearLayout
+    private lateinit var tvReaderAuthor: TextView
+    private lateinit var tvReaderTime: TextView
+    private lateinit var tvReaderBody: TextView
+    private lateinit var btnReaderAck: Button
+    private lateinit var btnReaderReply: Button
+    private lateinit var btnReaderClose: Button
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var sensorManager: SensorManager? = null
+    private var heartRateSensor: Sensor? = null
+    private var currentHeartRate: Int = 72
+    private var currentRmssd: Int = 44
+
+    private var lastReceivedMsgId: Int = 0
+    private var latestMessageAuthor: String = "DR. JOHN H. WATSON"
+    private var latestMessageFullText: String = "Rig link armed on port 8765. Zero syntax defects in active daemons."
+    private var latestMessageTimestamp: String = "13:00:00"
+
+    // Background loops
+    private val clockTicker = object : Runnable {
+        override fun run() {
+            updateClockAndBattery()
+            mainHandler.postDelayed(this, 1000)
+        }
+    }
+
+    private val inboxPoller = object : Runnable {
+        override fun run() {
+            pollRigInbox()
+            mainHandler.postDelayed(this, 2500)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_colin_terminal)
+
+        haptic = HapticEngine(this)
+
+        val prefs = getSharedPreferences("colin_prefs", Context.MODE_PRIVATE)
+        val savedIp = prefs.getString("rig_ip", "192.168.1.185") ?: "192.168.1.185"
+        client = RigClient(savedIp)
+
+        bindViews()
+        initSensors()
+        setupListeners()
+    }
+
+    private fun bindViews() {
+        // Layer 1
+        layoutWatchFace = findViewById(R.id.layoutWatchFace)
+        tvClock = findViewById(R.id.tvClock)
+        tvSocketStatus = findViewById(R.id.tvSocketStatus)
+        tvBiometrics = findViewById(R.id.tvBiometrics)
+        boxIncomingMessage = findViewById(R.id.boxIncomingMessage)
+        tvMsgHeader = findViewById(R.id.tvMsgHeader)
+        tvMsgAuthor = findViewById(R.id.tvMsgAuthor)
+        tvMsgPreview = findViewById(R.id.tvMsgPreview)
+        btnDictate = findViewById(R.id.btnDictate)
+        btnMacros = findViewById(R.id.btnMacros)
+
+        // Layer 2
+        layoutReaderView = findViewById(R.id.layoutReaderView)
+        tvReaderAuthor = findViewById(R.id.tvReaderAuthor)
+        tvReaderTime = findViewById(R.id.tvReaderTime)
+        tvReaderBody = findViewById(R.id.tvReaderBody)
+        btnReaderAck = findViewById(R.id.btnReaderAck)
+        btnReaderReply = findViewById(R.id.btnReaderReply)
+        btnReaderClose = findViewById(R.id.btnReaderClose)
+    }
+
+    private fun setupListeners() {
+        // Tap on Incoming Message Box -> Open Full Reader View
+        boxIncomingMessage.setOnClickListener {
+            openReaderView()
+            haptic.tap()
+        }
+
+        // Reader View Actions
+        btnReaderClose.setOnClickListener {
+            closeReaderView()
+            haptic.tap()
+        }
+
+        btnReaderAck.setOnClickListener {
+            btnReaderAck.isEnabled = false
+            client.sendMessage("COLIN_WRIST", "ACK // Dispatch reviewed & accepted.") {
+                runOnUiThread {
+                    btnReaderAck.isEnabled = true
+                    closeReaderView()
+                    haptic.tap()
+                }
+            }
+        }
+
+        btnReaderReply.setOnClickListener {
+            startSpeechRecognition()
+        }
+
+        // Watch Face Actions
+        btnDictate.setOnClickListener {
+            startSpeechRecognition()
+        }
+
+        btnMacros.setOnClickListener {
+            showMacroDialog()
+        }
+
+        // Long press clock header to reconfigure IP
+        tvClock.setOnLongClickListener {
+            showIpConfigDialog()
+            true
+        }
+    }
+
+    private fun openReaderView() {
+        layoutWatchFace.visibility = View.GONE
+        layoutReaderView.visibility = View.VISIBLE
+        tvReaderAuthor.text = "AUTHOR: $latestMessageAuthor"
+        tvReaderTime.text = "TIMESTAMP: $latestMessageTimestamp"
+        tvReaderBody.text = latestMessageFullText
+    }
+
+    private fun closeReaderView() {
+        layoutReaderView.visibility = View.GONE
+        layoutWatchFace.visibility = View.VISIBLE
+    }
+
+    private fun pollRigInbox() {
+        client.pollInbox(lastReceivedMsgId) { result ->
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (result.isSuccess) {
+                    tvSocketStatus.text = "● 8765 LINK: HOT"
+                    tvSocketStatus.setTextColor(0xFF10B981.toInt())
+
+                    val rawJson = result.getOrNull() ?: ""
+                    if (rawJson.isNotEmpty() && rawJson.startsWith("[")) {
+                        try {
+                            val array = JSONArray(rawJson)
+                            if (array.length() > 0) {
+                                for (i in 0 until array.length()) {
+                                    val item = array.getJSONObject(i)
+                                    val id = item.optInt("id", lastReceivedMsgId + 1)
+                                    val sender = item.optString("sender", "COUNCIL")
+                                    val text = item.optString("text", "")
+                                    val ts = item.optDouble("timestamp", System.currentTimeMillis() / 1000.0)
+
+                                    if (id > lastReceivedMsgId) {
+                                        lastReceivedMsgId = id
+                                        latestMessageAuthor = sender.uppercase()
+                                        latestMessageFullText = text
+                                        latestMessageTimestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date((ts * 1000).toLong()))
+
+                                        // Update preview card on watch face
+                                        tvMsgAuthor.text = "FROM: $latestMessageAuthor"
+                                        tvMsgPreview.text = text
+                                        tvMsgHeader.text = "▲ TRANSMISSION [$latestMessageTimestamp]"
+
+                                        // Announce incoming transmission with distinctive LRA double pulse
+                                        haptic.incomingTransmission()
+                                    }
+                                }
+                            }
+                        } catch (e: Exception) {
+                            // Ignored parsing glitch
+                        }
+                    }
+                } else {
+                    tvSocketStatus.text = "● 8765 LINK: STANDBY"
+                    tvSocketStatus.setTextColor(0xFF6B7280.toInt())
+                }
+            }
+        }
+    }
+
+    private fun startSpeechRecognition() {
+        try {
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_PROMPT, "Transmit to Sprawl Council...")
+            }
+            startActivityForResult(intent, SPEECH_REQUEST_CODE)
+            haptic.tap()
+        } catch (e: Exception) {
+            haptic.errorPulse()
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == SPEECH_REQUEST_CODE && resultCode == RESULT_OK && data != null) {
+            val spokenMatches = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            val spokenText = spokenMatches?.firstOrNull() ?: ""
+            if (spokenText.isNotEmpty()) {
+                client.sendMessage("COLIN_VOICE", spokenText) { result ->
+                    runOnUiThread {
+                        if (result.isSuccess) {
+                            haptic.tap()
+                            if (layoutReaderView.visibility == View.VISIBLE) {
+                                closeReaderView()
+                            }
+                        } else {
+                            haptic.errorPulse()
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showMacroDialog() {
+        val macros = arrayOf(
+            "[ACK] Somatics nominal & synchronized",
+            "[ALERT] Pre-fade corridor detected (pacing needed)",
+            "[CMD] Halt active inference stream",
+            "[STATUS] Request full Council state",
+            "[BIO] Syncing fresh PPG snapshot",
+            "[PULSE] Rhythm steady, proceeding with sprint"
+        )
+
+        AlertDialog.Builder(this)
+            .setTitle("Tactile Macro Transmit")
+            .setItems(macros) { _, which ->
+                val selected = macros[which]
+                client.sendMessage("COLIN_MACRO", selected) { result ->
+                    runOnUiThread {
+                        if (result.isSuccess) {
+                            haptic.tap()
+                        } else {
+                            haptic.errorPulse()
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        mainHandler.post(clockTicker)
+        mainHandler.post(inboxPoller)
+        heartRateSensor?.let {
+            sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        mainHandler.removeCallbacks(clockTicker)
+        mainHandler.removeCallbacks(inboxPoller)
+        sensorManager?.unregisterListener(this)
+    }
+
+    private fun initSensors() {
+        sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        heartRateSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_HEART_RATE)
+        updateTelemetryDisplay()
+    }
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event?.sensor?.type == Sensor.TYPE_HEART_RATE) {
+            val hrVal = event.values.firstOrNull()?.toInt() ?: 0
+            if (hrVal > 0) {
+                currentHeartRate = hrVal
+                updateTelemetryDisplay()
+
+                // Check pre-fade threshold
+                if (currentHeartRate >= 95 && currentRmssd <= 35) {
+                    tvBiometrics.setTextColor(0xFFEF4444.toInt())
+                    haptic.autonomicAlarm()
+                } else {
+                    tvBiometrics.setTextColor(0xFF059669.toInt())
+                }
+            }
+        }
+    }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    private fun updateTelemetryDisplay() {
+        tvBiometrics.text = "HR: $currentHeartRate bpm │ RMSSD: $currentRmssd ms"
+    }
+
+    private fun updateClockAndBattery() {
+        val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        val batLevel = getBatteryLevel()
+        tvClock.text = "$timeStr // $batLevel%"
+    }
+
+    private fun getBatteryLevel(): Int {
+        val filter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+        val status = registerReceiver(null, filter)
+        val level = status?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = status?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        return if (level >= 0 && scale > 0) (level * 100) / scale else 82
+    }
+
+    private fun showIpConfigDialog() {
+        val input = EditText(this).apply {
+            setText(client.getHostIp())
+            setSelection(text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Set Rig Host IP")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val newIp = input.text.toString().trim()
+                if (newIp.isNotEmpty()) {
+                    client.updateHost(newIp)
+                    getSharedPreferences("colin_prefs", Context.MODE_PRIVATE)
+                        .edit()
+                        .putString("rig_ip", newIp)
+                        .apply()
+                    haptic.tap()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+}

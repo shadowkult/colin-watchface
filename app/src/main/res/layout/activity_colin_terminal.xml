@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  COLIN KIOSK WATCH FACE & COMMS SURFACE (v3.0 SOTA)
+  =============================================================================
+  Optimized for Samsung Galaxy Watch 6 (40mm / 44mm) 450x450 AMOLED Display.
+  Pure True-Black (#000000) Base // Zero Bezel Clipping // Phosphor Monospace.
+  =============================================================================
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#000000"
+    android:padding="14dp">
+
+    <!-- LAYER 1: AMBIENT / INTERACTIVE WATCH FACE DASHBOARD -->
+    <LinearLayout
+        android:id="@+id/layoutWatchFace"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:visibility="visible">
+
+        <!-- Top Header Arc: Clock & Battery Level -->
+        <TextView
+            android:id="@+id/tvClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="13:00 // 82%"
+            android:textColor="#33ff66"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:fontFamily="monospace"
+            android:layout_marginTop="4dp" />
+
+        <!-- Socket Connection Diode -->
+        <TextView
+            android:id="@+id/tvSocketStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="● 8765 LINK: HOT"
+            android:textColor="#10b981"
+            android:textSize="9sp"
+            android:fontFamily="monospace"
+            android:layout_marginTop="1dp" />
+
+        <!-- Biometric Telemetry Strip (BioActive PPG) -->
+        <TextView
+            android:id="@+id/tvBiometrics"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="HR: -- bpm │ RMSSD: -- ms"
+            android:textColor="#059669"
+            android:textSize="10sp"
+            android:fontFamily="monospace"
+            android:layout_marginTop="2dp" />
+
+        <!-- Subtle Phosphor Divider -->
+        <View
+            android:layout_width="130dp"
+            android:layout_height="1dp"
+            android:background="#064e3b"
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="3dp" />
+
+        <!-- DEDICATED INCOMING TRANSMISSION BOX (Tap to open full reader) -->
+        <LinearLayout
+            android:id="@+id/boxIncomingMessage"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:background="@drawable/crt_screen_bg"
+            android:padding="7dp"
+            android:clickable="true"
+            android:focusable="true">
+
+            <TextView
+                android:id="@+id/tvMsgHeader"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="▲ INCOMING TRANSMISSION"
+                android:textColor="#ffb000"
+                android:textSize="8sp"
+                android:textStyle="bold"
+                android:fontFamily="monospace" />
+
+            <TextView
+                android:id="@+id/tvMsgAuthor"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="FROM: DR. JOHN H. WATSON"
+                android:textColor="#33ff66"
+                android:textSize="9sp"
+                android:textStyle="bold"
+                android:fontFamily="monospace" />
+
+            <TextView
+                android:id="@+id/tvMsgPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Awaiting incoming dispatches from DreddVictus..."
+                android:textColor="#d1fae5"
+                android:textSize="9sp"
+                android:fontFamily="monospace"
+                android:maxLines="3"
+                android:ellipsize="end"
+                android:layout_marginTop="2dp" />
+
+            <TextView
+                android:id="@+id/tvMsgTapPrompt"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="[ TAP TO EXPAND ]"
+                android:textColor="#059669"
+                android:textSize="8sp"
+                android:fontFamily="monospace"
+                android:layout_marginTop="2dp" />
+        </LinearLayout>
+
+        <!-- Bottom Tactile Action Targets: Dictate + Macro Picker -->
+        <LinearLayout
+            android:id="@+id/layoutActionButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:layout_marginTop="4dp"
+            android:layout_marginBottom="2dp">
+
+            <Button
+                android:id="@+id/btnDictate"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:text="🎙 DICTATE"
+                android:textColor="#33ff66"
+                android:background="@drawable/terminal_btn_bg"
+                android:textSize="9sp"
+                android:fontFamily="monospace"
+                android:layout_marginEnd="3dp" />
+
+            <Button
+                android:id="@+id/btnMacros"
+                android:layout_width="0dp"
+                android:layout_height="32dp"
+                android:layout_weight="1"
+                android:text="💬 MACROS"
+                android:textColor="#fbbf24"
+                android:background="@drawable/terminal_btn_bg"
+                android:textSize="9sp"
+                android:fontFamily="monospace"
+                android:layout_marginStart="3dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- LAYER 2: FULL-SCREEN TRANSMISSION READER (Expanded on Tap) -->
+    <LinearLayout
+        android:id="@+id/layoutReaderView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:background="#020904"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvReaderAuthor"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="AUTHOR: DR. JOHN H. WATSON"
+            android:textColor="#ffb000"
+            android:textSize="10sp"
+            android:textStyle="bold"
+            android:fontFamily="monospace" />
+
+        <TextView
+            android:id="@+id/tvReaderTime"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="TIMESTAMP: 13:00:15"
+            android:textColor="#059669"
+            android:textSize="8sp"
+            android:fontFamily="monospace" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#064e3b"
+            android:layout_marginTop="2dp"
+            android:layout_marginBottom="3dp" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:scrollbars="vertical">
+
+            <TextView
+                android:id="@+id/tvReaderBody"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Full message content will be displayed here."
+                android:textColor="#33ff66"
+                android:textSize="10sp"
+                android:fontFamily="monospace"
+                android:lineSpacingExtra="2dp" />
+        </ScrollView>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="4dp">
+
+            <Button
+                android:id="@+id/btnReaderAck"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                android:text="↵ ACK"
+                android:textColor="#022c22"
+                android:background="#10b981"
+                android:textSize="9sp"
+                android:fontFamily="monospace"
+                android:layout_marginEnd="2dp" />
+
+            <Button
+                android:id="@+id/btnReaderReply"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                android:text="🎙 REPLY"
+                android:textColor="#33ff66"
+                android:background="#064e3b"
+                android:textSize="9sp"
+                android:fontFamily="monospace"
+                android:layout_marginEnd="2dp"
+                android:layout_marginStart="2dp" />
+
+            <Button
+                android:id="@+id/btnReaderClose"
+                android:layout_width="0dp"
+                android:layout_height="28dp"
+                android:layout_weight="1"
+                android:text="✕ CLOSE"
+                android:textColor="#f87171"
+                android:background="#450a0a"
+                android:textSize="9sp"
+                android:fontFamily="monospace"
+                android:layout_marginStart="2dp" />
+        </LinearLayout>
+    </LinearLayout>
+
+</FrameLayout>
