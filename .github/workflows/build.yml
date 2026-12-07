@@ -22,38 +22,32 @@ jobs:
 
     - name: Locate Project Root & Grant Permissions
       run: |
-        echo "Searching for build.gradle.kts or gradlew in repository..."
-        BUILD_FILE=$(find . -maxdepth 3 -name "build.gradle.kts" | head -n 1)
-        if [ -z "$BUILD_FILE" ]; then
-          echo "ERROR: build.gradle.kts not found in repository!"
+        echo "Searching for gradlew in repository..."
+        GRADLEW_FILE=$(find . -maxdepth 3 -name "gradlew" | head -n 1)
+        if [ -z "$GRADLEW_FILE" ]; then
+          echo "ERROR: gradlew not found in repository!"
           ls -laR .
           exit 1
         fi
-        PROJECT_DIR=$(dirname "$BUILD_FILE")
-        echo "Project directory identified as: $PROJECT_DIR"
+        PROJECT_DIR=$(dirname "$GRADLEW_FILE")
+        echo "Found gradlew in: $PROJECT_DIR"
         echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
         
-        if [ -f "$PROJECT_DIR/gradlew" ]; then
-          sed -i 's/\r$//' "$PROJECT_DIR/gradlew"
-          chmod +x "$PROJECT_DIR/gradlew"
-        fi
+        # Clean any Windows CRLF endings and ensure executable
+        sed -i 's/\r$//' "$GRADLEW_FILE"
+        chmod +x "$GRADLEW_FILE"
 
     - name: Build Debug APK with Gradle
       run: |
         cd "$PROJECT_DIR"
-        
-        # Check if wrapper jar is missing; if so, generate it via system gradle
+        # gradle-wrapper.jar is not committed; generate via system gradle if absent
         if [ ! -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-          echo "[*] gradle-wrapper.jar not found in repo. Generating wrapper via system gradle..."
+          echo "[*] generating gradle wrapper via system gradle"
           gradle wrapper --gradle-version 8.4 || true
         fi
-
-        # Execute build using wrapper if jar is present, otherwise fallback to system gradle directly
         if [ -f "gradle/wrapper/gradle-wrapper.jar" ]; then
-          echo "[+] Building via gradlew wrapper..."
           ./gradlew assembleDebug --no-daemon --stacktrace
         else
-          echo "[+] Building directly via system gradle..."
           gradle assembleDebug --no-daemon --stacktrace
         fi
 
@@ -62,4 +56,3 @@ jobs:
       with:
         name: colin-watchface-apk
         path: "**/build/outputs/apk/debug/*.apk"
-        retention-days: 14
