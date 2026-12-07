@@ -110,6 +110,17 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf("android.permission.health.READ_HEART_RATE"), 4101)
         }
+
+        armSomaticCortex()
+    }
+
+    /** Starts the always-on sensor cortex when the health permission allows it. */
+    private fun armSomaticCortex() {
+        if (checkSelfPermission("android.permission.health.READ_HEART_RATE")
+                == android.content.pm.PackageManager.PERMISSION_GRANTED
+            && !ColinSensorService.isRunning) {
+            startForegroundService(Intent(this, ColinSensorService::class.java))
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -120,6 +131,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
             heartRateSensor?.let {
                 sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
             }
+            armSomaticCortex()
         }
     }
 
