@@ -20,7 +20,7 @@ data class InboxItem(
  * sensor streaming, and status verification. Zero third-party dependencies.
  * ==============================================================================
  */
-class RigClient(private var rigHostIp: String = "192.168.1.185", private val port: Int = 8765) {
+class RigClient(private var rigHostIp: String = "192.168.1.71", private val port: Int = 8765) {
 
     fun updateHost(newIp: String) {
         rigHostIp = newIp.trim()
@@ -48,13 +48,15 @@ class RigClient(private var rigHostIp: String = "192.168.1.185", private val por
 
     fun pushTelemetry(
         hr: Int,
-        rmssd: Int,
+        rmssd: Int?,
         timeoutMs: Int = 3000,
         onResult: (Result<String>) -> Unit
     ) {
         thread {
             val urlString = "http://$rigHostIp:$port/telemetry"
-            val jsonPayload = """{"hr":$hr,"rmssd":$rmssd}"""
+            // rmssd null = unmeasured. The rig reads null as "no HRV yet",
+            // never as a number we invented.
+            val jsonPayload = """{"hr":$hr,"rmssd":${rmssd ?: "null"}}"""
             val result = runCatching {
                 val conn = URL(urlString).openConnection() as HttpURLConnection
                 conn.connectTimeout = timeoutMs

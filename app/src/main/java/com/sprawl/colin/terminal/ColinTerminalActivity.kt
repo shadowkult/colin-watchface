@@ -66,8 +66,9 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sensorManager: SensorManager? = null
     private var heartRateSensor: Sensor? = null
-    private var currentHeartRate: Int = 72
-    private var currentRmssd: Int = 44
+    private var currentHeartRate: Int = 0
+    private var currentRmssd: Int? = null   // null = unmeasured. No invented HRV.
+    private var lastTelemetryPostMs: Long = 0L
 
     private var lastReceivedMsgId: Int = 0
     private var latestMessageAuthor: String = "DR. JOHN H. WATSON"
@@ -96,12 +97,30 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         haptic = HapticEngine(this)
 
         val prefs = getSharedPreferences("colin_prefs", Context.MODE_PRIVATE)
-        val savedIp = prefs.getString("rig_ip", "192.168.1.185") ?: "192.168.1.185"
+        val savedIp = prefs.getString("rig_ip", "192.168.1.71") ?: "192.168.1.71"
         client = RigClient(savedIp)
 
         bindViews()
         initSensors()
         setupListeners()
+
+        // One UI Watch: TYPE_HEART_RATE requires the Health permission, not
+        // BODY_SENSORS. Ask at runtime if missing; initSensors() re-runs on grant.
+        if (checkSelfPermission("android.permission.health.READ_HEART_RATE")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf("android.permission.health.READ_HEART_RATE"), 4101)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4101 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            android.util.Log.i("COLIN", "Health permission granted — re-arming HR sensor")
+            initSensors()
+            heartRateSensor?.let {
+                sensorManager?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
+            }
+        }
     }
 
     private fun bindViews() {
@@ -315,6 +334,12 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private fun initSensors() {
         sensorManager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         heartRateSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_HEART_RATE)
+        // No silent death: if the sensor resolves to null we say so on the
+        // log and on the glass — usually a missing Health permission.
+        android.util.Log.i("COLIN", "HR sensor resolved: ${heartRateSensor?.name ?: "NULL (permission or hardware)"}")
+        if (heartRateSensor == null) {
+            tvBiometrics.text = "HR: sensor blocked │ grant Health permission"
+        }
         updateTelemetryDisplay()
     }
 
@@ -325,12 +350,22 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                 currentHeartRate = hrVal
                 updateTelemetryDisplay()
 
-                // Check pre-fade threshold
-                if (currentHeartRate >= 95 && currentRmssd <= 35) {
+                // Local pre-fade tint only when BOTH measurements exist.
+                // Without RMSSD we cannot claim overheat — the rig's somatic
+                // relay owns that verdict and gets the raw HR either way.
+                if (currentRmssd != null && currentHeartRate >= 95 && currentRmssd!! <= 35) {
                     tvBiometrics.setTextColor(0xFFEF4444.toInt())
                     haptic.autonomicAlarm()
                 } else {
                     tvBiometrics.setTextColor(0xFF059669.toInt())
+                }
+
+                // Stream to the rig bridge, throttled to one post / 30 s.
+                // pushTelemetry threads itself; rmssd null = honest absence.
+                val now = System.currentTimeMillis()
+                if (now - lastTelemetryPostMs >= 30_000L) {
+                    lastTelemetryPostMs = now
+                    client.pushTelemetry(hrVal, currentRmssd) { }
                 }
             }
         }
@@ -339,7 +374,8 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     private fun updateTelemetryDisplay() {
-        tvBiometrics.text = "HR: $currentHeartRate bpm │ RMSSD: $currentRmssd ms"
+        val rmssdStr = currentRmssd?.toString() ?: "--"
+        tvBiometrics.text = "HR: $currentHeartRate bpm │ RMSSD: $rmssdStr ms"
     }
 
     private fun updateClockAndBattery() {
