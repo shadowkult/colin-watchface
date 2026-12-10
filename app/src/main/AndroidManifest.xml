@@ -33,6 +33,7 @@
             android:name=".ColinTerminalActivity"
             android:exported="true"
             android:launchMode="singleTask"
+            android:screenOrientation="portrait"
             android:taskAffinity="">
             
             <!-- Standard App Drawer Launcher Intent -->

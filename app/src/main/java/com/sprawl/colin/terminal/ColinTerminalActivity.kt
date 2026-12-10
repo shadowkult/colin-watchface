@@ -92,6 +92,8 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 2026-12-10: lock portrait — wrist rotation was spinning the kiosk face
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(R.layout.activity_colin_terminal)
 
         haptic = HapticEngine(this)
