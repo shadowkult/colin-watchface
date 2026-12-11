@@ -27,7 +27,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="13:00 // 82%"
-            android:textColor="#33ff66"
+            android:textColor="#FF8C1A"
             android:textSize="13sp"
             android:textStyle="bold"
             android:fontFamily="monospace"
@@ -39,7 +39,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="● 8765 LINK: HOT"
-            android:textColor="#10b981"
+            android:textColor="#FF8C1A"
             android:textSize="9sp"
             android:fontFamily="monospace"
             android:layout_marginTop="1dp" />
@@ -50,7 +50,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="HR: -- bpm │ RMSSD: -- ms"
-            android:textColor="#059669"
+            android:textColor="#C96A10"
             android:textSize="10sp"
             android:fontFamily="monospace"
             android:layout_marginTop="2dp" />
@@ -59,7 +59,7 @@
         <View
             android:layout_width="130dp"
             android:layout_height="1dp"
-            android:background="#064e3b"
+            android:background="#4A2A0C"
             android:layout_marginTop="3dp"
             android:layout_marginBottom="3dp" />
 
@@ -80,7 +80,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="▲ INCOMING TRANSMISSION"
-                android:textColor="#ffb000"
+                android:textColor="#FF4A1F"
                 android:textSize="8sp"
                 android:textStyle="bold"
                 android:fontFamily="monospace" />
@@ -90,7 +90,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="FROM: DR. JOHN H. WATSON"
-                android:textColor="#33ff66"
+                android:textColor="#FF8C1A"
                 android:textSize="9sp"
                 android:textStyle="bold"
                 android:fontFamily="monospace" />
@@ -100,7 +100,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Awaiting incoming dispatches from DreddVictus..."
-                android:textColor="#d1fae5"
+                android:textColor="#FFE8D6"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:maxLines="3"
@@ -112,7 +112,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="[ TAP TO EXPAND ]"
-                android:textColor="#059669"
+                android:textColor="#C96A10"
                 android:textSize="8sp"
                 android:fontFamily="monospace"
                 android:layout_marginTop="2dp" />
@@ -134,7 +134,7 @@
                 android:layout_height="32dp"
                 android:layout_weight="1"
                 android:text="🎙 DICTATE"
-                android:textColor="#33ff66"
+                android:textColor="#FF8C1A"
                 android:background="@drawable/terminal_btn_bg"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
@@ -146,7 +146,7 @@
                 android:layout_height="32dp"
                 android:layout_weight="1"
                 android:text="💬 MACROS"
-                android:textColor="#fbbf24"
+                android:textColor="#FFB000"
                 android:background="@drawable/terminal_btn_bg"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
@@ -160,7 +160,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:background="#020904"
+        android:background="#050302"
         android:padding="8dp"
         android:visibility="gone">
 
@@ -169,7 +169,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="AUTHOR: DR. JOHN H. WATSON"
-            android:textColor="#ffb000"
+            android:textColor="#FF4A1F"
             android:textSize="10sp"
             android:textStyle="bold"
             android:fontFamily="monospace" />
@@ -179,14 +179,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="TIMESTAMP: 13:00:15"
-            android:textColor="#059669"
+            android:textColor="#C96A10"
             android:textSize="8sp"
             android:fontFamily="monospace" />
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#064e3b"
+            android:background="#4A2A0C"
             android:layout_marginTop="2dp"
             android:layout_marginBottom="3dp" />
 
@@ -201,7 +201,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Full message content will be displayed here."
-                android:textColor="#33ff66"
+                android:textColor="#FF8C1A"
                 android:textSize="10sp"
                 android:fontFamily="monospace"
                 android:lineSpacingExtra="2dp" />
@@ -219,8 +219,8 @@
                 android:layout_height="28dp"
                 android:layout_weight="1"
                 android:text="↵ ACK"
-                android:textColor="#022c22"
-                android:background="#10b981"
+                android:textColor="#1A0D05"
+                android:background="#FF8C1A"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:layout_marginEnd="2dp" />
@@ -231,8 +231,8 @@
                 android:layout_height="28dp"
                 android:layout_weight="1"
                 android:text="🎙 REPLY"
-                android:textColor="#33ff66"
-                android:background="#064e3b"
+                android:textColor="#FF8C1A"
+                android:background="#4A2A0C"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:layout_marginEnd="2dp"
@@ -244,8 +244,8 @@
                 android:layout_height="28dp"
                 android:layout_weight="1"
                 android:text="✕ CLOSE"
-                android:textColor="#f87171"
-                android:background="#450a0a"
+                android:textColor="#FF5A4A"
+                android:background="#3A0A05"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:layout_marginStart="2dp" />

@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Phosphor P4 CRT Palette & Deep OLED Black -->
+    <!-- EVA / NERV MAGI terminal palette: true OLED black, NERV orange, alert red -->
     <color name="crt_black">#000000</color>
-    <color name="crt_screen_tint">#060C08</color>
-    <color name="crt_phosphor_green">#33FF66</color>
-    <color name="crt_phosphor_dim">#1A8838</color>
-    <color name="crt_amber_cursor">#FFB000</color>
-    <color name="crt_bezel_steel">#1C2224</color>
-    <color name="crt_bezel_border">#2C363A</color>
-    <color name="crt_accent_red">#FF3B30</color>
+    <color name="crt_screen_tint">#0A0503</color>
+    <color name="crt_phosphor_green">#FF8C1A</color>
+    <color name="crt_phosphor_dim">#5A3410</color>
+    <color name="crt_amber_cursor">#FF4A1F</color>
+    <color name="crt_bezel_steel">#170D07</color>
+    <color name="crt_bezel_border">#33200F</color>
+    <color name="crt_accent_red">#FF2A1A</color>
 </resources>
