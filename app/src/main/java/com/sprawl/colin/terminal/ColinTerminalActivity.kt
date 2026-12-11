@@ -223,7 +223,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result.isSuccess) {
                     tvSocketStatus.text = "● 8765 LINK: HOT"
-                    tvSocketStatus.setTextColor(0xFF10B981.toInt())
+                    tvSocketStatus.setTextColor(0xFFFF8C1A.toInt())
 
                     val rawJson = result.getOrNull() ?: ""
                     if (rawJson.isNotEmpty() && rawJson.startsWith("[")) {
@@ -405,7 +405,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                     tvBiometrics.setTextColor(0xFFEF4444.toInt())
                     haptic.autonomicAlarm()
                 } else {
-                    tvBiometrics.setTextColor(0xFF059669.toInt())
+                    tvBiometrics.setTextColor(0xFFC96A10.toInt())
                 }
 
                 // Stream to the rig bridge, throttled to one post / 30 s.
