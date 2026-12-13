@@ -1,6 +1,7 @@
 package com.sprawl.colin.terminal
 
 import android.app.Notification
+import android.app.PendingIntent
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
@@ -30,6 +31,7 @@ class ColinSensorService : Service(), SensorEventListener {
     companion object {
         const val CHANNEL_ID = "colin_somatic"
         const val NOTIFICATION_ID = 4102
+        const val ACTION_STOP = "com.sprawl.colin.terminal.STOP_STREAM"
         const val POST_INTERVAL_MS = 30_000L
         @Volatile
         var isRunning = false
@@ -41,6 +43,8 @@ class ColinSensorService : Service(), SensorEventListener {
     private var client: RigClient? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastPostMs = 0L
+    private var lastHr = 0
+    private var lastNotifMs = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -73,26 +77,60 @@ class ColinSensorService : Service(), SensorEventListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            android.util.Log.i("COLIN", "Stop pressed on the card -- standing down.")
+            stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         return START_STICKY
     }
 
-    private fun buildNotification(): Notification {
+    private fun buildNotification(hr: Int = lastHr): Notification {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, "Colin Somatics", NotificationManager.IMPORTANCE_LOW)
         )
+        val stamp = java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault())
+            .format(java.util.Date())
+        val body = if (hr > 0) "HR $hr bpm · streaming · $stamp"
+                   else "Waiting for pulse · $stamp"
+        val stopIntent = PendingIntent.getService(
+            this, 2,
+            Intent(this, ColinSensorService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
         return Notification.Builder(this, CHANNEL_ID)
             .setContentTitle("Colin somatic link")
-            .setContentText("Streaming biosignals to the rig")
+            .setContentText(body)
             .setSmallIcon(android.R.drawable.ic_menu_myplaces)
             .setOngoing(true)
+            .setShowWhen(true)
+            .setWhen(System.currentTimeMillis())
+            .addAction(android.R.drawable.ic_media_pause, "Stop", stopIntent)
             .build()
+    }
+
+    /** The card is the only thing visible while the glass is dark. Frozen at
+     *  its first post it is a lie, so it is refreshed as the pulse arrives.
+     */
+    private fun refreshNotification(hr: Int) {
+        val now = System.currentTimeMillis()
+        if (now - lastNotifMs < 15_000L) return
+        lastNotifMs = now
+        try {
+            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
+                .notify(NOTIFICATION_ID, buildNotification(hr))
+        } catch (_: Exception) {
+        }
     }
 
     override fun onSensorChanged(event: SensorEvent?) {
         if (event?.sensor?.type != Sensor.TYPE_HEART_RATE) return
         val hr = event.values.firstOrNull()?.toInt() ?: return
         if (hr <= 0) return
+        lastHr = hr
+        refreshNotification(hr)
         val now = System.currentTimeMillis()
         if (now - lastPostMs >= POST_INTERVAL_MS) {
             lastPostMs = now
@@ -103,6 +141,10 @@ class ColinSensorService : Service(), SensorEventListener {
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
     override fun onDestroy() {
+        try {
+            stopForeground(true)
+        } catch (_: Exception) {
+        }
         isRunning = false
         heartRateSensor?.also { sensorManager.unregisterListener(this) }
         wakeLock?.takeIf { it.isHeld }?.release()

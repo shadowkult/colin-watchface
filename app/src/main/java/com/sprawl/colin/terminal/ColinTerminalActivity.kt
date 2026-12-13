@@ -372,6 +372,15 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         }
     }
 
+    override fun onDestroy() {
+        // Leaving the terminal is the only dismiss gesture the OS allows for a
+        // foreground-service card: stand the cortex down so the card goes with it.
+        if (isFinishing) {
+            stopService(Intent(this, ColinSensorService::class.java))
+        }
+        super.onDestroy()
+    }
+
     override fun onPause() {
         super.onPause()
         mainHandler.removeCallbacks(clockTicker)
