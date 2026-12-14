@@ -259,7 +259,7 @@
         android:id="@+id/circumferenceRing"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="-14dp"
+        android:layout_margin="-23dp"
         android:background="@drawable/circumference_ring"
         android:clickable="false"
         android:focusable="false" />
