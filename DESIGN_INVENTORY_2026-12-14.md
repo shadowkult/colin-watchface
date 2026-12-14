@@ -37,3 +37,9 @@ An element that asserts an unverified state is a defect, not decoration.
 
 - "share this session" button sits next to a stop control and reads as transcript-sharing; it ended a
   live session tonight. Labeling defect, host app, Sculptor's side.
+
+## Ring decision — RESOLVED 2026-12-14 ~22:56 (commit 5a7a082, device-verified)
+- Symptom: ring sat at ~87% of the glass radius; negative margin alone was clipped at the inset window edge (measured r=208/240 in 480px screencaps, both -14dp and -23dp).
+- Fix: edge-to-edge window in ColinTerminalActivity.onCreate (FLAG_LAYOUT_NO_LIMITS + LAYOUT_STABLE/FULLSCREEN/HIDE_NAVIGATION) + ring margin -16dp. Screencap after deploy shows the 1dp dim-amber ring hugging the glass edge.
+- Receipt: design_ring_e2e.png (scratch), CI run 49402499790, install Success 22:56:22.
+- Loudness stays at 1dp #7A4A10 — bezel line, not a highlight (2dp full orange was device-verified too loud, commit d437dfe).
