@@ -161,14 +161,16 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:background="#050302"
-        android:padding="8dp"
+        android:paddingHorizontal="26dp"
+        android:paddingTop="30dp"
+        android:paddingBottom="18dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/tvReaderAuthor"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="AUTHOR: DR. JOHN H. WATSON"
+            android:text="AUTHOR: —"
             android:textColor="#FF4A1F"
             android:textSize="10sp"
             android:textStyle="bold"
@@ -178,7 +180,7 @@
             android:id="@+id/tvReaderTime"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="TIMESTAMP: 13:00:15"
+            android:text="TIMESTAMP: —"
             android:textColor="#C96A10"
             android:textSize="8sp"
             android:fontFamily="monospace" />
@@ -200,7 +202,7 @@
                 android:id="@+id/tvReaderBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Full message content will be displayed here."
+                android:text="No transmission received this session."
                 android:textColor="#FF8C1A"
                 android:textSize="10sp"
                 android:fontFamily="monospace"

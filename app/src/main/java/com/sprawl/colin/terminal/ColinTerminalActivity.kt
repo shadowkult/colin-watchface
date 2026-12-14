@@ -71,9 +71,14 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private var lastTelemetryPostMs: Long = 0L
 
     private var lastReceivedMsgId: Int = 0
-    private var latestMessageAuthor: String = "DR. JOHN H. WATSON"
-    private var latestMessageFullText: String = "Rig link armed on port 8765. Zero syntax defects in active daemons."
-    private var latestMessageTimestamp: String = "13:00:00"
+    // No placeholder mail. Anything shown must have come from the rig, with a time.
+    private var latestMessageAuthor: String = ""
+    private var latestMessageFullText: String = ""
+    private var latestMessageTimestamp: String = ""
+    private var latestMessageStale: Boolean = true
+    private var hasMessage: Boolean = false
+    // The bridge queue is in memory: a restart can orphan what is on screen.
+    private val staleAfterMs: Long = 10 * 60 * 1000L
 
     // Background loops
     private val clockTicker = object : Runnable {
@@ -103,6 +108,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         client = RigClient(savedIp)
 
         bindViews()
+        renderLatestMessage()
         initSensors()
         setupListeners()
 
@@ -204,12 +210,39 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         }
     }
 
+    /** Single place that decides what the glass claims. Nothing is invented here.
+     */
+    private fun renderLatestMessage() {
+        if (!hasMessage) {
+            tvMsgHeader.text = "▲ NO TRANSMISSION"
+            tvMsgHeader.setTextColor(0xFF6B7280.toInt())
+            tvMsgAuthor.text = "FROM: —"
+            tvMsgPreview.text = "Awaiting incoming dispatches from DreddVictus..."
+            return
+        }
+        tvMsgAuthor.text = "FROM: $latestMessageAuthor"
+        tvMsgPreview.text = latestMessageFullText
+        if (latestMessageStale) {
+            tvMsgHeader.text = "▲ STALE [$latestMessageTimestamp]"
+            tvMsgHeader.setTextColor(0xFF7A6A52.toInt())
+        } else {
+            tvMsgHeader.text = "▲ TRANSMISSION [$latestMessageTimestamp]"
+            tvMsgHeader.setTextColor(0xFFFF8C1A.toInt())
+        }
+    }
+
     private fun openReaderView() {
         layoutWatchFace.visibility = View.GONE
         layoutReaderView.visibility = View.VISIBLE
-        tvReaderAuthor.text = "AUTHOR: $latestMessageAuthor"
-        tvReaderTime.text = "TIMESTAMP: $latestMessageTimestamp"
-        tvReaderBody.text = latestMessageFullText
+        if (!hasMessage) {
+            tvReaderAuthor.text = "AUTHOR: —"
+            tvReaderTime.text = "TIMESTAMP: —"
+            tvReaderBody.text = "No transmission received this session."
+        } else {
+            tvReaderAuthor.text = "AUTHOR: $latestMessageAuthor"
+            tvReaderTime.text = (if (latestMessageStale) "STALE SINCE: " else "TIMESTAMP: ") + latestMessageTimestamp
+            tvReaderBody.text = latestMessageFullText
+        }
     }
 
     private fun closeReaderView() {
@@ -242,11 +275,10 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                                         latestMessageAuthor = sender.uppercase()
                                         latestMessageFullText = text
                                         latestMessageTimestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date((ts * 1000).toLong()))
-
-                                        // Update preview card on watch face
-                                        tvMsgAuthor.text = "FROM: $latestMessageAuthor"
-                                        tvMsgPreview.text = text
-                                        tvMsgHeader.text = "▲ TRANSMISSION [$latestMessageTimestamp]"
+                                        val ageMs = System.currentTimeMillis() - (ts * 1000).toLong()
+                                        latestMessageStale = ageMs > staleAfterMs
+                                        hasMessage = true
+                                        renderLatestMessage()
 
                                         // Announce incoming transmission with distinctive LRA double pulse
                                         haptic.incomingTransmission()
