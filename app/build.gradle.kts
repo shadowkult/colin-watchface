@@ -15,7 +15,21 @@ android {
         versionName = "5.2-V2-COMMS"
     }
 
+    // One committed sideload key: CI must not mint a new one per run, or no update
+    // can ever install over the previous build (INSTALL_FAILED_UPDATE_INCOMPATIBLE).
+    signingConfigs {
+        create("colinDebug") {
+            storeFile = file("../keystore/colin-debug.p12")
+            storeType = "PKCS12"
+            storePassword = "colindebug"
+            keyAlias = "colindebug"
+            keyPassword = "colindebug"
+        }
+    }
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("colinDebug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(

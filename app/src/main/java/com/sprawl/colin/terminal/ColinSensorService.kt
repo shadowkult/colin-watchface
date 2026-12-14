@@ -68,7 +68,18 @@ class ColinSensorService : Service(), SensorEventListener {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Sprawl:ColinSomatic")
             .apply { acquire(6 * 60 * 60 * 1000L) } // hard cap 6h; START_STICKY re-arms
 
-        startForeground(NOTIFICATION_ID, buildNotification())
+        // A fresh install has neither POST_NOTIFICATIONS nor health.READ_HEART_RATE.
+        // startForeground(type=health) then throws SecurityException, the service dies,
+        // START_STICKY resurrects it, and the watch burns a loop for as long as you watch.
+        // Stand down cleanly instead: the activity re-arms the cortex once a grant exists.
+        try {
+            startForeground(NOTIFICATION_ID, buildNotification())
+        } catch (e: SecurityException) {
+            android.util.Log.w("COLIN",
+                "Foreground start refused (missing permission): ${e.message}. Standing down.")
+            stopSelf()
+            return
+        }
 
         android.util.Log.i("COLIN", "Somatic cortex up. HR sensor: ${heartRateSensor?.name ?: "NULL"}")
         heartRateSensor?.also {
