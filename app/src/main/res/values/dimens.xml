@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  COLIN FACE — TYPE AND TOUCH SCALE (v4 ergonomics pass)
+  Face is 240dp x 240dp logical on Galaxy Watch 6 (450x450 px, density 1.875).
+  Rules encoded here:
+    * nothing below 10sp, and 10sp only for meta that is never the reason you look
+    * body text >= 14sp, the clock >= 20sp
+    * every control >= 44dp tall, actions constrained to a 176dp centred column
+      so they stay inside the round chord at the bottom of the face
+-->
+<resources>
+    <!-- type scale -->
+    <dimen name="t_primary">22sp</dimen>      <!-- clock: glanceable from a held-out arm -->
+    <dimen name="t_body_large">15sp</dimen>   <!-- reader body: sustained reading -->
+    <dimen name="t_body">14sp</dimen>         <!-- biometrics, message preview -->
+    <dimen name="t_meta_bold">12sp</dimen>    <!-- header, author, button labels -->
+    <dimen name="t_meta">10sp</dimen>         <!-- socket state, timestamp -->
+
+    <!-- touch and layout -->
+    <dimen name="touch_target">44dp</dimen>
+    <dimen name="action_row_width">176dp</dimen>
+    <dimen name="face_padding">12dp</dimen>
+    <dimen name="box_padding">8dp</dimen>
+    <dimen name="gap_tight">3dp</dimen>
+    <dimen name="gap_bottom">6dp</dimen>
+</resources>

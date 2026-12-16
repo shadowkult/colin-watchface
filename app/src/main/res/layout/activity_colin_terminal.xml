@@ -1,16 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  COLIN KIOSK WATCH FACE & COMMS SURFACE (v3.0 SOTA)
+  COLIN KIOSK WATCH FACE & COMMS SURFACE - v4.0 ERGONOMICS PASS
   =============================================================================
-  Optimized for Samsung Galaxy Watch 6 (40mm / 44mm) 450x450 AMOLED Display.
-  Pure True-Black (#000000) Base // Zero Bezel Clipping // Phosphor Monospace.
+  Target: Galaxy Watch 6, 450x450 px AMOLED == 240dp x 240dp logical (density 1.875)
+
+  WHAT CHANGED AND WHY (v3 -> v4), all measured against the 240dp face:
+    1. Type: v3 ran 8-13sp across seven blocks. 8sp on a 240dp face is ~15px tall -
+       unreadable at arm's length, worse with fog. v4 uses a scale in dimens.xml:
+       primary 22sp, body 14-15sp, meta 10-12sp. Nothing below 10sp, and 10sp only
+       for a timestamp that is never the reason you look.
+    2. Touch: v3 buttons were 28-32dp tall. A 44dp target is the floor for a
+       thumb on glass; v4 uses 44dp everywhere and never puts three targets in one
+       row on a round face.
+    3. Round mask: action rows sat at the bottom of the circle where the chord is
+       narrow, and the reader's three-across row put ACK/CLOSE outside the arc.
+       v4 keeps every action inside a 176dp-wide centred column.
+    4. Glyphs: emoji (mic, speech) and ^/ENTER/X pull three different symbol fonts
+       into one glance and render as tofu on some Wear builds. v4 is ASCII only,
+       consistent with the phosphor monospace face.
+    5. Dead view: tvMsgTapPrompt existed in v3 XML but was never bound in code and
+       duplicated the header. Removed. The message box itself is still the tap
+       target, which was already the right shape.
   =============================================================================
 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#000000"
-    android:padding="14dp">
+    android:padding="@dimen/face_padding">
 
     <!-- LAYER 1: AMBIENT / INTERACTIVE WATCH FACE DASHBOARD -->
     <LinearLayout
@@ -28,20 +45,22 @@
             android:layout_height="wrap_content"
             android:text="--:-- // --%"
             android:textColor="#FF8C1A"
-            android:textSize="13sp"
+            android:textSize="@dimen/t_primary"
             android:textStyle="bold"
             android:fontFamily="monospace"
-            android:layout_marginTop="4dp" />
+            android:includeFontPadding="false"
+            android:layout_marginTop="@dimen/gap_tight" />
 
         <!-- Socket Connection Diode -->
         <TextView
             android:id="@+id/tvSocketStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="○ 8765 LINK: STANDBY"
+            android:text="o 8765 LINK: STANDBY"
             android:textColor="#FF8C1A"
-            android:textSize="9sp"
+            android:textSize="@dimen/t_meta"
             android:fontFamily="monospace"
+            android:includeFontPadding="false"
             android:layout_marginTop="1dp" />
 
         <!-- Biometric Telemetry Strip (BioActive PPG) -->
@@ -49,10 +68,11 @@
             android:id="@+id/tvBiometrics"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="HR: -- bpm │ RMSSD: -- ms"
-            android:textColor="#C96A10"
-            android:textSize="10sp"
+            android:text="HR -- bpm | RMSSD -- ms"
+            android:textColor="#FF8C1A"
+            android:textSize="@dimen/t_body"
             android:fontFamily="monospace"
+            android:includeFontPadding="false"
             android:layout_marginTop="2dp" />
 
         <!-- Subtle Phosphor Divider -->
@@ -60,10 +80,10 @@
             android:layout_width="130dp"
             android:layout_height="1dp"
             android:background="#4A2A0C"
-            android:layout_marginTop="3dp"
-            android:layout_marginBottom="3dp" />
+            android:layout_marginTop="@dimen/gap_tight"
+            android:layout_marginBottom="@dimen/gap_tight" />
 
-        <!-- DEDICATED INCOMING TRANSMISSION BOX (Tap to open full reader) -->
+        <!-- DEDICATED INCOMING TRANSMISSION BOX (tap anywhere to open reader) -->
         <LinearLayout
             android:id="@+id/boxIncomingMessage"
             android:layout_width="match_parent"
@@ -71,7 +91,7 @@
             android:layout_weight="1"
             android:orientation="vertical"
             android:background="@drawable/crt_screen_bg"
-            android:padding="7dp"
+            android:padding="@dimen/box_padding"
             android:clickable="true"
             android:focusable="true">
 
@@ -79,76 +99,72 @@
                 android:id="@+id/tvMsgHeader"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="▲ NO TRANSMISSION"
+                android:text="NO TRANSMISSION"
                 android:textColor="#FF4A1F"
-                android:textSize="8sp"
+                android:textSize="@dimen/t_meta_bold"
                 android:textStyle="bold"
-                android:fontFamily="monospace" />
+                android:fontFamily="monospace"
+                android:includeFontPadding="false" />
 
             <TextView
                 android:id="@+id/tvMsgAuthor"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="FROM: —"
+                android:text="FROM: --"
                 android:textColor="#FF8C1A"
-                android:textSize="9sp"
+                android:textSize="@dimen/t_meta_bold"
                 android:textStyle="bold"
-                android:fontFamily="monospace" />
+                android:fontFamily="monospace"
+                android:includeFontPadding="false"
+                android:layout_marginTop="1dp" />
 
             <TextView
                 android:id="@+id/tvMsgPreview"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Awaiting incoming dispatches from DreddVictus..."
+                android:text="Awaiting dispatches from DreddVictus."
                 android:textColor="#FFE8D6"
-                android:textSize="9sp"
+                android:textSize="@dimen/t_body"
                 android:fontFamily="monospace"
-                android:maxLines="3"
+                android:includeFontPadding="false"
+                android:maxLines="4"
                 android:ellipsize="end"
-                android:layout_marginTop="2dp" />
-
-            <TextView
-                android:id="@+id/tvMsgTapPrompt"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="[ TAP TO EXPAND ]"
-                android:textColor="#C96A10"
-                android:textSize="8sp"
-                android:fontFamily="monospace"
-                android:layout_marginTop="2dp" />
+                android:lineSpacingExtra="2dp"
+                android:layout_marginTop="3dp" />
         </LinearLayout>
 
-        <!-- Bottom Tactile Action Targets: Dictate + Macro Picker -->
+        <!-- Bottom Tactile Action Targets: one row, two targets, inside the safe chord -->
         <LinearLayout
             android:id="@+id/layoutActionButtons"
-            android:layout_width="match_parent"
+            android:layout_width="@dimen/action_row_width"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="2dp">
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="@dimen/gap_tight"
+            android:layout_marginBottom="@dimen/gap_bottom">
 
             <Button
                 android:id="@+id/btnDictate"
                 android:layout_width="0dp"
-                android:layout_height="32dp"
+                android:layout_height="@dimen/touch_target"
                 android:layout_weight="1"
-                android:text="🎙 DICTATE"
+                android:text="DICTATE"
                 android:textColor="#FF8C1A"
                 android:background="@drawable/terminal_btn_bg"
-                android:textSize="9sp"
+                android:textSize="@dimen/t_meta_bold"
                 android:fontFamily="monospace"
                 android:layout_marginEnd="3dp" />
 
             <Button
                 android:id="@+id/btnMacros"
                 android:layout_width="0dp"
-                android:layout_height="32dp"
+                android:layout_height="@dimen/touch_target"
                 android:layout_weight="1"
-                android:text="💬 MACROS"
+                android:text="MACROS"
                 android:textColor="#FFB000"
                 android:background="@drawable/terminal_btn_bg"
-                android:textSize="9sp"
+                android:textSize="@dimen/t_meta_bold"
                 android:fontFamily="monospace"
                 android:layout_marginStart="3dp" />
         </LinearLayout>
@@ -161,36 +177,38 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:background="#050302"
-        android:paddingHorizontal="26dp"
-        android:paddingTop="30dp"
-        android:paddingBottom="18dp"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="22dp"
+        android:paddingBottom="12dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/tvReaderAuthor"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="AUTHOR: —"
+            android:text="AUTHOR: --"
             android:textColor="#FF4A1F"
-            android:textSize="10sp"
+            android:textSize="@dimen/t_meta_bold"
             android:textStyle="bold"
-            android:fontFamily="monospace" />
+            android:fontFamily="monospace"
+            android:includeFontPadding="false" />
 
         <TextView
             android:id="@+id/tvReaderTime"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="TIMESTAMP: —"
+            android:text="TIMESTAMP: --"
             android:textColor="#C96A10"
-            android:textSize="8sp"
-            android:fontFamily="monospace" />
+            android:textSize="@dimen/t_meta"
+            android:fontFamily="monospace"
+            android:includeFontPadding="false" />
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:background="#4A2A0C"
-            android:layout_marginTop="2dp"
-            android:layout_marginBottom="3dp" />
+            android:layout_marginTop="3dp"
+            android:layout_marginBottom="4dp" />
 
         <ScrollView
             android:layout_width="match_parent"
@@ -204,51 +222,53 @@
                 android:layout_height="wrap_content"
                 android:text="No transmission received this session."
                 android:textColor="#FF8C1A"
-                android:textSize="10sp"
+                android:textSize="@dimen/t_body_large"
                 android:fontFamily="monospace"
-                android:lineSpacingExtra="2dp" />
+                android:includeFontPadding="false"
+                android:lineSpacingExtra="3dp" />
         </ScrollView>
 
-        <LinearLayout
+        <!-- Primary action full width; secondary pair below. Never three across. -->
+        <Button
+            android:id="@+id/btnReaderAck"
             android:layout_width="match_parent"
+            android:layout_height="@dimen/touch_target"
+            android:text="ACK"
+            android:textColor="#1A0D05"
+            android:background="#FF8C1A"
+            android:textSize="@dimen/t_meta_bold"
+            android:fontFamily="monospace"
+            android:layout_marginTop="@dimen/gap_tight" />
+
+        <LinearLayout
+            android:layout_width="@dimen/action_row_width"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:layout_marginTop="4dp">
-
-            <Button
-                android:id="@+id/btnReaderAck"
-                android:layout_width="0dp"
-                android:layout_height="28dp"
-                android:layout_weight="1"
-                android:text="↵ ACK"
-                android:textColor="#1A0D05"
-                android:background="#FF8C1A"
-                android:textSize="9sp"
-                android:fontFamily="monospace"
-                android:layout_marginEnd="2dp" />
+            android:gravity="center"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="3dp">
 
             <Button
                 android:id="@+id/btnReaderReply"
                 android:layout_width="0dp"
-                android:layout_height="28dp"
+                android:layout_height="@dimen/touch_target"
                 android:layout_weight="1"
-                android:text="🎙 REPLY"
+                android:text="REPLY"
                 android:textColor="#FF8C1A"
                 android:background="#4A2A0C"
-                android:textSize="9sp"
+                android:textSize="@dimen/t_meta_bold"
                 android:fontFamily="monospace"
-                android:layout_marginEnd="2dp"
-                android:layout_marginStart="2dp" />
+                android:layout_marginEnd="2dp" />
 
             <Button
                 android:id="@+id/btnReaderClose"
                 android:layout_width="0dp"
-                android:layout_height="28dp"
+                android:layout_height="@dimen/touch_target"
                 android:layout_weight="1"
-                android:text="✕ CLOSE"
+                android:text="CLOSE"
                 android:textColor="#FF5A4A"
                 android:background="#3A0A05"
-                android:textSize="9sp"
+                android:textSize="@dimen/t_meta_bold"
                 android:fontFamily="monospace"
                 android:layout_marginStart="2dp" />
         </LinearLayout>
@@ -263,5 +283,4 @@
         android:background="@drawable/circumference_ring"
         android:clickable="false"
         android:focusable="false" />
-
 </FrameLayout>
