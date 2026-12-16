@@ -1,6 +1,5 @@
 package com.sprawl.colin.terminal
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
@@ -20,7 +19,8 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.wear.ambient.AmbientMode
+import androidx.fragment.app.FragmentActivity
+import androidx.wear.ambient.AmbientModeSupport
 import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -35,7 +35,7 @@ import java.util.Locale
  * - Layer 2: Full-Screen Monospace Transmission Reader
  * ==============================================================================
  */
-class ColinTerminalActivity : Activity(), SensorEventListener, AmbientMode.AmbientCallbackProvider {
+class ColinTerminalActivity : FragmentActivity(), SensorEventListener, AmbientModeSupport.AmbientCallbackProvider {
 
     companion object {
         private const val SPEECH_REQUEST_CODE = 1001
@@ -149,12 +149,12 @@ class ColinTerminalActivity : Activity(), SensorEventListener, AmbientMode.Ambie
 
         // AOD: register for ambient enter/update/exit. Without this the face has no
         // wrist-down path at all and burns the interactive cost while dark.
-        AmbientMode.attach(this)
+        AmbientModeSupport.attach(this)
     }
 
     // ---------------------------------------------------------------- ambient / AOD
-    override fun getAmbientCallback(): AmbientMode.AmbientCallback =
-        object : AmbientMode.AmbientCallback() {
+    override fun getAmbientCallback(): AmbientModeSupport.AmbientCallback =
+        object : AmbientModeSupport.AmbientCallback() {
             override fun onEnterAmbient(ambientDetails: Bundle?) = enterAmbient()
             override fun onUpdateAmbient() = updateAmbientInfo()
             override fun onExitAmbient() = exitAmbient()

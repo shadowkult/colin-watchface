@@ -50,5 +50,8 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.wear:wear:1.3.0")
+    // AmbientModeSupport attaches to a FragmentActivity, so the face needs
+    // the fragment runtime explicitly rather than leaning on a transitive dep.
+    implementation("androidx.fragment:fragment:1.6.2")
     // Zero bloated third-party SDKs to guarantee sub-45s cloud compilation
 }
