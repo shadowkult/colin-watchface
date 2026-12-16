@@ -65,3 +65,23 @@ Face padding 12dp, box padding 8dp.
    own dismissal?
 3. Long-press: only the clock has one. Is there a case for long-press on the
    message box (e.g. mark unread / archive)?
+
+## 7. Ambient / AOD (added same day, Sculptor's call: clock + HR only)
+
+Wiring: `AmbientMode.attach(this)` plus `AmbientMode.AmbientCallbackProvider`.
+`androidx.wear:wear:1.3.0` was already a dependency, so no new library.
+
+| state | what the glass shows | what runs |
+|-------|----------------------|-----------|
+| interactive | full dashboard, reader on tap | clock ticker 1 s, inbox poll 2.5 s, HR sensor |
+| ambient | clock (34sp) + last HR (16sp), nothing else | ambient ticker 60 s only |
+
+Deliberate choices:
+- **Polling stops in ambient.** A 2.5 s HTTP poll wrist-down is pure battery cost;
+  a dispatch that arrives while dark is still in the bridge queue on wrist-up.
+- **HR is labelled `(last)`, never presented as live.** The sensor is not driven in
+  ambient, so a plain "HR 72" would be a lie with a timestamp problem.
+- **No battery %, no socket diode, no preview in ambient.** One glanceable thing
+  and one number; the face is for reading with fog, not for dashboards at night.
+- Reader state is remembered (`readerOpen`) so wrist-up returns to the layer the
+  operator was actually on.

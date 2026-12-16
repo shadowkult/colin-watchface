@@ -20,6 +20,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.wear.ambient.AmbientMode
 import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -34,7 +35,7 @@ import java.util.Locale
  * - Layer 2: Full-Screen Monospace Transmission Reader
  * ==============================================================================
  */
-class ColinTerminalActivity : Activity(), SensorEventListener {
+class ColinTerminalActivity : Activity(), SensorEventListener, AmbientMode.AmbientCallbackProvider {
 
     companion object {
         private const val SPEECH_REQUEST_CODE = 1001
@@ -64,6 +65,13 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private lateinit var btnReaderReply: Button
     private lateinit var btnReaderClose: Button
 
+    // Layer 3 Views (Ambient / AOD)
+    private lateinit var layoutAmbient: LinearLayout
+    private lateinit var tvAmbientClock: TextView
+    private lateinit var tvAmbientHr: TextView
+    private var inAmbient: Boolean = false
+    private var readerOpen: Boolean = false
+
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sensorManager: SensorManager? = null
     private var heartRateSensor: Sensor? = null
@@ -86,6 +94,15 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         override fun run() {
             updateClockAndBattery()
             mainHandler.postDelayed(this, 1000)
+        }
+    }
+
+    // Ambient refresh: the platform asks once a minute; we never tick faster.
+    private val ambientTicker = object : Runnable {
+        override fun run() {
+            if (!inAmbient) return
+            updateAmbientInfo()
+            mainHandler.postDelayed(this, 60_000)
         }
     }
 
@@ -129,6 +146,53 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         }
 
         armSomaticCortex()
+
+        // AOD: register for ambient enter/update/exit. Without this the face has no
+        // wrist-down path at all and burns the interactive cost while dark.
+        AmbientMode.attach(this)
+    }
+
+    // ---------------------------------------------------------------- ambient / AOD
+    override fun getAmbientCallback(): AmbientMode.AmbientCallback =
+        object : AmbientMode.AmbientCallback() {
+            override fun onEnterAmbient(ambientDetails: Bundle?) = enterAmbient()
+            override fun onUpdateAmbient() = updateAmbientInfo()
+            override fun onExitAmbient() = exitAmbient()
+        }
+
+    /** Wrist down: clock and HR only, one refresh a minute, no polling. */
+    private fun enterAmbient() {
+        inAmbient = true
+        // Pause the interactive loops: a 2.5 s HTTP poll in ambient is pure battery cost.
+        mainHandler.removeCallbacks(clockTicker)
+        mainHandler.removeCallbacks(inboxPoller)
+        updateAmbientInfo()
+        layoutWatchFace.visibility = View.GONE
+        layoutReaderView.visibility = View.GONE
+        layoutAmbient.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(ambientTicker)
+        mainHandler.postDelayed(ambientTicker, 60_000)
+    }
+
+    private fun updateAmbientInfo() {
+        if (!inAmbient) return
+        tvAmbientClock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+        // Cached value only. The sensor is not driven in ambient, and a stale HR is
+        // labelled as a last reading rather than presented as live.
+        tvAmbientHr.text = if (currentHeartRate > 0) "HR $currentHeartRate (last)" else "HR --"
+    }
+
+    /** Wrist up: restore whichever layer was on the glass. */
+    private fun exitAmbient() {
+        inAmbient = false
+        mainHandler.removeCallbacks(ambientTicker)
+        layoutAmbient.visibility = View.GONE
+        layoutWatchFace.visibility = View.VISIBLE
+        if (readerOpen) layoutReaderView.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(clockTicker)
+        mainHandler.post(clockTicker)
+        mainHandler.removeCallbacks(inboxPoller)
+        mainHandler.post(inboxPoller)
     }
 
     /** Starts the always-on sensor cortex when the health permission allows it. */
@@ -173,6 +237,11 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         btnReaderAck = findViewById(R.id.btnReaderAck)
         btnReaderReply = findViewById(R.id.btnReaderReply)
         btnReaderClose = findViewById(R.id.btnReaderClose)
+
+        // Layer 3
+        layoutAmbient = findViewById(R.id.layoutAmbient)
+        tvAmbientClock = findViewById(R.id.tvAmbientClock)
+        tvAmbientHr = findViewById(R.id.tvAmbientHr)
     }
 
     private fun setupListeners() {
@@ -241,6 +310,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     }
 
     private fun openReaderView() {
+        readerOpen = true
         layoutWatchFace.visibility = View.GONE
         layoutReaderView.visibility = View.VISIBLE
         if (!hasMessage) {
@@ -255,6 +325,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     }
 
     private fun closeReaderView() {
+        readerOpen = false
         layoutReaderView.visibility = View.GONE
         layoutWatchFace.visibility = View.VISIBLE
     }
@@ -426,6 +497,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         super.onPause()
         mainHandler.removeCallbacks(clockTicker)
         mainHandler.removeCallbacks(inboxPoller)
+        mainHandler.removeCallbacks(ambientTicker)
         sensorManager?.unregisterListener(this)
     }
 

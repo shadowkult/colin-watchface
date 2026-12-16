@@ -274,6 +274,42 @@
         </LinearLayout>
     </LinearLayout>
 
+
+    <!-- LAYER 3: AMBIENT / AOD — clock and HR only (Sculptor, 2026-12-16).
+         Cheapest pixel path and the least to misread wrist-down: no preview, no
+         buttons, no socket diode. Refreshed once a minute by onUpdateAmbient. -->
+    <LinearLayout
+        android:id="@+id/layoutAmbient"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:background="#000000"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvAmbientClock"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="--:--"
+            android:textColor="#FF8C1A"
+            android:textSize="34sp"
+            android:textStyle="bold"
+            android:fontFamily="monospace"
+            android:includeFontPadding="false" />
+
+        <TextView
+            android:id="@+id/tvAmbientHr"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="HR --"
+            android:textColor="#C96A10"
+            android:textSize="16sp"
+            android:fontFamily="monospace"
+            android:includeFontPadding="false"
+            android:layout_marginTop="6dp" />
+    </LinearLayout>
+
     <!-- Circumference frame: closes the face visually and marks the round mask's limit. -->
     <View
         android:id="@+id/circumferenceRing"
