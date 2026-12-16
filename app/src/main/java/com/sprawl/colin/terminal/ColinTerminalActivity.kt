@@ -71,6 +71,15 @@ class ColinTerminalActivity : FragmentActivity(), SensorEventListener, AmbientMo
     private lateinit var tvAmbientHr: TextView
     private var inAmbient: Boolean = false
     private var readerOpen: Boolean = false
+    // Pin: the dispatch on the glass is held on purpose and not overwritten by
+    // newer traffic. A held message is the operator's decision, so it survives
+    // arrivals and says so on the header.
+    private var pinned: Boolean = false
+    private var pendingNewer: Int = 0
+    private var pendingAuthor: String = ""
+    private var pendingText: String = ""
+    private var pendingTimestamp: String = ""
+    private var pendingStale: Boolean = true
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var sensorManager: SensorManager? = null
@@ -281,6 +290,20 @@ class ColinTerminalActivity : FragmentActivity(), SensorEventListener, AmbientMo
             showMacroDialog()
         }
 
+        // Long press the transmission box: hold this dispatch (or release it).
+        boxIncomingMessage.setOnLongClickListener {
+            togglePin()
+            true
+        }
+
+        // Long press CLOSE: stand the face and the sensor cortex fully down.
+        // Tap still means "back to the face"; this is the reassurance that the
+        // kiosk is actually off, not merely covered by the reader.
+        btnReaderClose.setOnLongClickListener {
+            standDownFully()
+            true
+        }
+
         // Long press clock header to reconfigure IP
         tvClock.setOnLongClickListener {
             showIpConfigDialog()
@@ -300,13 +323,53 @@ class ColinTerminalActivity : FragmentActivity(), SensorEventListener, AmbientMo
         }
         tvMsgAuthor.text = "FROM: $latestMessageAuthor"
         tvMsgPreview.text = latestMessageFullText
-        if (latestMessageStale) {
+        if (pinned) {
+            val waiting = if (pendingNewer > 0) " +$pendingNewer NEW" else ""
+            tvMsgHeader.text = "▲ PINNED [$latestMessageTimestamp]$waiting"
+            tvMsgHeader.setTextColor(0xFFFFB000.toInt())
+        } else if (latestMessageStale) {
             tvMsgHeader.text = "▲ STALE [$latestMessageTimestamp]"
             tvMsgHeader.setTextColor(0xFF7A6A52.toInt())
         } else {
             tvMsgHeader.text = "▲ TRANSMISSION [$latestMessageTimestamp]"
             tvMsgHeader.setTextColor(0xFFFF8C1A.toInt())
         }
+    }
+
+    /** Hold the dispatch on the glass, or release it and adopt whatever waited. */
+    private fun togglePin() {
+        if (!hasMessage) {
+            haptic.errorPulse()
+            return
+        }
+        if (pinned) {
+            pinned = false
+            if (pendingNewer > 0) {
+                latestMessageAuthor = pendingAuthor
+                latestMessageFullText = pendingText
+                latestMessageTimestamp = pendingTimestamp
+                latestMessageStale = pendingStale
+                pendingNewer = 0
+            }
+        } else {
+            pinned = true
+        }
+        haptic.tap()
+        renderLatestMessage()
+        if (readerOpen) openReaderView()
+    }
+
+    /**
+     * Full stand-down: hand back to watch home AND stop the sensor cortex, then
+     * finish. exitToWatchHome alone leaves the foreground service streaming; that
+     * is the right call for a peek at the clock, and the wrong one when the
+     * operator wants the kiosk off.
+     */
+    private fun standDownFully() {
+        haptic.tap()
+        stopService(Intent(this, ColinSensorService::class.java))
+        exitToWatchHome()
+        finish()
     }
 
     private fun openReaderView() {
@@ -318,7 +381,7 @@ class ColinTerminalActivity : FragmentActivity(), SensorEventListener, AmbientMo
             tvReaderTime.text = "TIMESTAMP: —"
             tvReaderBody.text = "No transmission received this session."
         } else {
-            tvReaderAuthor.text = "AUTHOR: $latestMessageAuthor"
+            tvReaderAuthor.text = "AUTHOR: $latestMessageAuthor" + (if (pinned) " [PIN]" else "")
             tvReaderTime.text = (if (latestMessageStale) "STALE SINCE: " else "TIMESTAMP: ") + latestMessageTimestamp
             tvReaderBody.text = latestMessageFullText
         }
@@ -352,13 +415,25 @@ class ColinTerminalActivity : FragmentActivity(), SensorEventListener, AmbientMo
 
                                     if (id > lastReceivedMsgId) {
                                         lastReceivedMsgId = id
-                                        latestMessageAuthor = sender.uppercase()
-                                        latestMessageFullText = text
-                                        latestMessageTimestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date((ts * 1000).toLong()))
+                                        val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date((ts * 1000).toLong()))
                                         val ageMs = System.currentTimeMillis() - (ts * 1000).toLong()
-                                        latestMessageStale = ageMs > staleAfterMs
-                                        hasMessage = true
-                                        renderLatestMessage()
+                                        val stale = ageMs > staleAfterMs
+                                        if (pinned) {
+                                            // Held on purpose: park the arrival, do not overwrite.
+                                            pendingAuthor = sender.uppercase()
+                                            pendingText = text
+                                            pendingTimestamp = stamp
+                                            pendingStale = stale
+                                            pendingNewer += 1
+                                            renderLatestMessage()
+                                        } else {
+                                            latestMessageAuthor = sender.uppercase()
+                                            latestMessageFullText = text
+                                            latestMessageTimestamp = stamp
+                                            latestMessageStale = stale
+                                            hasMessage = true
+                                            renderLatestMessage()
+                                        }
 
                                         // Announce incoming transmission with distinctive LRA double pulse
                                         haptic.incomingTransmission()
