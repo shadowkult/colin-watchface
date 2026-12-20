@@ -4,14 +4,14 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/crt_phosphor_green" />
             <stroke android:width="2dp" android:color="@color/crt_phosphor_green" />
-            <corners android:radius="8dp" />
+            <corners android:radius="12dp" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
             <solid android:color="@color/crt_black" />
             <stroke android:width="1.5dp" android:color="@color/crt_phosphor_green" />
-            <corners android:radius="8dp" />
+            <corners android:radius="12dp" />
         </shape>
     </item>
 </selector>

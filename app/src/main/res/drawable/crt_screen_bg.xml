@@ -5,5 +5,5 @@
     <stroke
         android:width="2dp"
         android:color="@color/crt_phosphor_dim" />
-    <corners android:radius="16dp" />
+    <corners android:radius="22dp" />
 </shape>
