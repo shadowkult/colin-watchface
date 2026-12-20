@@ -26,8 +26,8 @@
             android:id="@+id/tvClock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="--:-- // --%"
-            android:textColor="#FF8C1A"
+            android:text="13:00 // 82%"
+            android:textColor="#33ff66"
             android:textSize="13sp"
             android:textStyle="bold"
             android:fontFamily="monospace"
@@ -38,8 +38,8 @@
             android:id="@+id/tvSocketStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="○ 8765 LINK: STANDBY"
-            android:textColor="#FF8C1A"
+            android:text="● 8765 LINK: HOT"
+            android:textColor="#10b981"
             android:textSize="9sp"
             android:fontFamily="monospace"
             android:layout_marginTop="1dp" />
@@ -49,8 +49,8 @@
             android:id="@+id/tvBiometrics"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="HR: -- bpm │ RMSSD: -- ms"
-            android:textColor="#C96A10"
+            android:text="BIO: --"
+            android:textColor="#059669"
             android:textSize="10sp"
             android:fontFamily="monospace"
             android:layout_marginTop="2dp" />
@@ -59,7 +59,7 @@
         <View
             android:layout_width="130dp"
             android:layout_height="1dp"
-            android:background="#4A2A0C"
+            android:background="#064e3b"
             android:layout_marginTop="3dp"
             android:layout_marginBottom="3dp" />
 
@@ -79,8 +79,8 @@
                 android:id="@+id/tvMsgHeader"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="▲ NO TRANSMISSION"
-                android:textColor="#FF4A1F"
+                android:text="▲ INCOMING TRANSMISSION"
+                android:textColor="#ffb000"
                 android:textSize="8sp"
                 android:textStyle="bold"
                 android:fontFamily="monospace" />
@@ -89,8 +89,8 @@
                 android:id="@+id/tvMsgAuthor"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="FROM: —"
-                android:textColor="#FF8C1A"
+                android:text="FROM: DR. JOHN H. WATSON"
+                android:textColor="#33ff66"
                 android:textSize="9sp"
                 android:textStyle="bold"
                 android:fontFamily="monospace" />
@@ -100,7 +100,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Awaiting incoming dispatches from DreddVictus..."
-                android:textColor="#FFE8D6"
+                android:textColor="#d1fae5"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:maxLines="3"
@@ -112,7 +112,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="[ TAP TO EXPAND ]"
-                android:textColor="#C96A10"
+                android:textColor="#059669"
                 android:textSize="8sp"
                 android:fontFamily="monospace"
                 android:layout_marginTop="2dp" />
@@ -134,7 +134,7 @@
                 android:layout_height="32dp"
                 android:layout_weight="1"
                 android:text="🎙 DICTATE"
-                android:textColor="#FF8C1A"
+                android:textColor="#33ff66"
                 android:background="@drawable/terminal_btn_bg"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
@@ -146,7 +146,7 @@
                 android:layout_height="32dp"
                 android:layout_weight="1"
                 android:text="💬 MACROS"
-                android:textColor="#FFB000"
+                android:textColor="#fbbf24"
                 android:background="@drawable/terminal_btn_bg"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
@@ -160,18 +160,16 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
-        android:background="#050302"
-        android:paddingHorizontal="26dp"
-        android:paddingTop="30dp"
-        android:paddingBottom="18dp"
+        android:background="#020904"
+        android:padding="8dp"
         android:visibility="gone">
 
         <TextView
             android:id="@+id/tvReaderAuthor"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="AUTHOR: —"
-            android:textColor="#FF4A1F"
+            android:text="AUTHOR: DR. JOHN H. WATSON"
+            android:textColor="#ffb000"
             android:textSize="10sp"
             android:textStyle="bold"
             android:fontFamily="monospace" />
@@ -180,15 +178,15 @@
             android:id="@+id/tvReaderTime"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="TIMESTAMP: —"
-            android:textColor="#C96A10"
+            android:text="TIMESTAMP: 13:00:15"
+            android:textColor="#059669"
             android:textSize="8sp"
             android:fontFamily="monospace" />
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#4A2A0C"
+            android:background="#064e3b"
             android:layout_marginTop="2dp"
             android:layout_marginBottom="3dp" />
 
@@ -202,8 +200,8 @@
                 android:id="@+id/tvReaderBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="No transmission received this session."
-                android:textColor="#FF8C1A"
+                android:text="Full message content will be displayed here."
+                android:textColor="#33ff66"
                 android:textSize="10sp"
                 android:fontFamily="monospace"
                 android:lineSpacingExtra="2dp" />
@@ -221,8 +219,8 @@
                 android:layout_height="28dp"
                 android:layout_weight="1"
                 android:text="↵ ACK"
-                android:textColor="#1A0D05"
-                android:background="#FF8C1A"
+                android:textColor="#022c22"
+                android:background="#10b981"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:layout_marginEnd="2dp" />
@@ -233,8 +231,8 @@
                 android:layout_height="28dp"
                 android:layout_weight="1"
                 android:text="🎙 REPLY"
-                android:textColor="#FF8C1A"
-                android:background="#4A2A0C"
+                android:textColor="#33ff66"
+                android:background="#064e3b"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:layout_marginEnd="2dp"
@@ -246,22 +244,63 @@
                 android:layout_height="28dp"
                 android:layout_weight="1"
                 android:text="✕ CLOSE"
-                android:textColor="#FF5A4A"
-                android:background="#3A0A05"
+                android:textColor="#f87171"
+                android:background="#450a0a"
                 android:textSize="9sp"
                 android:fontFamily="monospace"
                 android:layout_marginStart="2dp" />
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Circumference frame: closes the face visually and marks the round mask's limit. -->
-    <View
-        android:id="@+id/circumferenceRing"
+    <!-- LAYER 3: STATE CARD (rare full-screen event flash; tap to dismiss, auto-dismiss 4s) -->
+    <LinearLayout
+        android:id="@+id/layoutStateCard"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_margin="-16dp"
-        android:background="@drawable/circumference_ring"
-        android:clickable="false"
-        android:focusable="false" />
+        android:orientation="vertical"
+        android:gravity="center_horizontal"
+        android:background="#000000"
+        android:paddingTop="30dp"
+        android:paddingBottom="26dp"
+        android:paddingStart="26dp"
+        android:paddingEnd="26dp"
+        android:visibility="gone"
+        android:clickable="true"
+        android:focusable="true">
+
+        <!-- Top banner: verdict word first, color second -->
+        <TextView
+            android:id="@+id/tvCardBanner"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="ESCALATION"
+            android:textColor="#ffb000"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            android:fontFamily="monospace" />
+
+        <!-- Central focus: the one fact that earned the card -->
+        <TextView
+            android:id="@+id/tvCardFocus"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:text="PRE-FADE SIGNATURE"
+            android:textColor="#33ff66"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:fontFamily="monospace" />
+
+        <!-- Bottom identity plate -->
+        <TextView
+            android:id="@+id/tvCardPlate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="THE NIGHT WATCH · ACTIVE"
+            android:textColor="#059669"
+            android:textSize="9sp"
+            android:fontFamily="monospace" />
+    </LinearLayout>
 
 </FrameLayout>

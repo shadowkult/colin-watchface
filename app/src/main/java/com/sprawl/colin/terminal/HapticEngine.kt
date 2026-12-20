@@ -69,6 +69,15 @@ class HapticEngine(private val context: Context) {
         vibrateWaveform(pattern)
     }
 
+    /**
+     * Sovereign Alarm (Gold tier): 400ms full-amplitude LRA pulse —
+     * the Slick Henry class. Reserved for the rarest state cards so the
+     * loud buzz stays loud because it is rare.
+     */
+    fun sovereignAlarm() {
+        vibrateOneShot(400, 255)
+    }
+
     private fun vibrateOneShot(durationMs: Long, amplitude: Int) {
         vibrator?.let { v ->
             if (v.hasVibrator()) {

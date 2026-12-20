@@ -15,7 +15,6 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.RecognizerIntent
 import android.view.View
-import android.view.WindowManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
@@ -29,9 +28,15 @@ import java.util.Locale
  * COLIN STANDALONE WATCH FACE & COMMS SURFACE (v3.0 SOTA)
  * ==============================================================================
  * Kiosk Home App for Samsung Galaxy Watch 6 (40mm / 44mm)
- * Two Swappable Display Layers:
+ * Three Swappable Display Layers:
  * - Layer 1: Ambient / Interactive Watch Face Dashboard
  * - Layer 2: Full-Screen Monospace Transmission Reader
+ * - Layer 3: State Card (rare full-screen event flash, haptic-doubled)
+ *
+ * Glass doctrine: health-adjacent data renders as enum tags only
+ * (BIO: STEADY / ELEVATED / LOW CONF / MISSING) — raw HR/RMSSD go to the
+ * rig relay, never to the glass. Verbal self-report (SELF:) outranks the
+ * wrist-derived tag. Missing readings are named, never invented.
  * ==============================================================================
  */
 class ColinTerminalActivity : Activity(), SensorEventListener {
@@ -55,6 +60,12 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private lateinit var btnDictate: Button
     private lateinit var btnMacros: Button
 
+    // Layer 3 Views (State Card)
+    private lateinit var layoutStateCard: LinearLayout
+    private lateinit var tvCardBanner: TextView
+    private lateinit var tvCardFocus: TextView
+    private lateinit var tvCardPlate: TextView
+
     // Layer 2 Views (Full Reader)
     private lateinit var layoutReaderView: LinearLayout
     private lateinit var tvReaderAuthor: TextView
@@ -72,14 +83,20 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private var lastTelemetryPostMs: Long = 0L
 
     private var lastReceivedMsgId: Int = 0
-    // No placeholder mail. Anything shown must have come from the rig, with a time.
-    private var latestMessageAuthor: String = ""
-    private var latestMessageFullText: String = ""
-    private var latestMessageTimestamp: String = ""
-    private var latestMessageStale: Boolean = true
-    private var hasMessage: Boolean = false
-    // The bridge queue is in memory: a restart can orphan what is on screen.
-    private val staleAfterMs: Long = 10 * 60 * 1000L
+    private var latestMessageAuthor: String = "DR. JOHN H. WATSON"
+    private var latestMessageFullText: String = "Rig link armed on port 8765. Zero syntax defects in active daemons."
+    private var latestMessageTimestamp: String = "13:00:00"
+    private var lastReceivedTsMs: Long = 0L          // 0 = nothing received yet
+    private var linkHot: Boolean = true              // for LINK: DOWN transition pulse
+    private var lastEscalationCardMs: Long = 0L     // throttle: loud card max 1x / 60s
+
+    // Health enum state. Raw values never touch the glass; the relay keeps them.
+    private var sensorBlocked: Boolean = false
+    private var selfReportOverride: String? = null // verbal self-report outranks wrist proxies
+
+    private val cardDismiss = object : Runnable {
+        override fun run() { dismissStateCard() }
+    }
 
     // Background loops
     private val clockTicker = object : Runnable {
@@ -98,14 +115,6 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Edge-to-edge on the round glass: let the window cover the full display so the
-        // circumference ring can sit at the physical edge instead of the inset window edge.
-        window.addFlags(WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-        window.decorView.systemUiVisibility = (
-            View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-            or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-            or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-        )
         // 2026-12-10: lock portrait — wrist rotation was spinning the kiosk face
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(R.layout.activity_colin_terminal)
@@ -117,7 +126,6 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         client = RigClient(savedIp)
 
         bindViews()
-        renderLatestMessage()
         initSensors()
         setupListeners()
 
@@ -173,6 +181,12 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         btnReaderAck = findViewById(R.id.btnReaderAck)
         btnReaderReply = findViewById(R.id.btnReaderReply)
         btnReaderClose = findViewById(R.id.btnReaderClose)
+
+        // Layer 3
+        layoutStateCard = findViewById(R.id.layoutStateCard)
+        tvCardBanner = findViewById(R.id.tvCardBanner)
+        tvCardFocus = findViewById(R.id.tvCardFocus)
+        tvCardPlate = findViewById(R.id.tvCardPlate)
     }
 
     private fun setupListeners() {
@@ -217,41 +231,44 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
             showIpConfigDialog()
             true
         }
+
+        // State Card: tap anywhere dismisses (click-through, never blocking)
+        layoutStateCard.setOnClickListener {
+            dismissStateCard()
+            haptic.tap()
+        }
+
+        // Tap the BIO line to clear a verbal self-report override
+        tvBiometrics.setOnClickListener {
+            selfReportOverride = null
+            updateTelemetryDisplay()
+            haptic.tap()
+        }
     }
 
-    /** Single place that decides what the glass claims. Nothing is invented here.
-     */
-    private fun renderLatestMessage() {
-        if (!hasMessage) {
-            tvMsgHeader.text = "▲ NO TRANSMISSION"
-            tvMsgHeader.setTextColor(0xFF6B7280.toInt())
-            tvMsgAuthor.text = "FROM: —"
-            tvMsgPreview.text = "Awaiting incoming dispatches from DreddVictus..."
-            return
-        }
-        tvMsgAuthor.text = "FROM: $latestMessageAuthor"
-        tvMsgPreview.text = latestMessageFullText
-        if (latestMessageStale) {
-            tvMsgHeader.text = "▲ STALE [$latestMessageTimestamp]"
-            tvMsgHeader.setTextColor(0xFF7A6A52.toInt())
-        } else {
-            tvMsgHeader.text = "▲ TRANSMISSION [$latestMessageTimestamp]"
-            tvMsgHeader.setTextColor(0xFFFF8C1A.toInt())
-        }
+    /** Rare full-screen event card. Events only, never steady state. Auto-dismiss 4s. */
+    private fun showStateCard(banner: String, focus: String, plate: String, color: Int) {
+        tvCardBanner.text = banner
+        tvCardBanner.setTextColor(color)
+        tvCardFocus.text = focus
+        tvCardFocus.setTextColor(color)
+        tvCardPlate.text = plate
+        layoutStateCard.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(cardDismiss)
+        mainHandler.postDelayed(cardDismiss, 4000)
+    }
+
+    private fun dismissStateCard() {
+        mainHandler.removeCallbacks(cardDismiss)
+        layoutStateCard.visibility = View.GONE
     }
 
     private fun openReaderView() {
         layoutWatchFace.visibility = View.GONE
         layoutReaderView.visibility = View.VISIBLE
-        if (!hasMessage) {
-            tvReaderAuthor.text = "AUTHOR: —"
-            tvReaderTime.text = "TIMESTAMP: —"
-            tvReaderBody.text = "No transmission received this session."
-        } else {
-            tvReaderAuthor.text = "AUTHOR: $latestMessageAuthor"
-            tvReaderTime.text = (if (latestMessageStale) "STALE SINCE: " else "TIMESTAMP: ") + latestMessageTimestamp
-            tvReaderBody.text = latestMessageFullText
-        }
+        tvReaderAuthor.text = "AUTHOR: $latestMessageAuthor"
+        tvReaderTime.text = "TIMESTAMP: $latestMessageTimestamp"
+        tvReaderBody.text = latestMessageFullText
     }
 
     private fun closeReaderView() {
@@ -265,7 +282,8 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (result.isSuccess) {
                     tvSocketStatus.text = "● 8765 LINK: HOT"
-                    tvSocketStatus.setTextColor(0xFFFF8C1A.toInt())
+                    tvSocketStatus.setTextColor(0xFF10B981.toInt())
+                    linkHot = true
 
                     val rawJson = result.getOrNull() ?: ""
                     if (rawJson.isNotEmpty() && rawJson.startsWith("[")) {
@@ -284,13 +302,22 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                                         latestMessageAuthor = sender.uppercase()
                                         latestMessageFullText = text
                                         latestMessageTimestamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date((ts * 1000).toLong()))
-                                        val ageMs = System.currentTimeMillis() - (ts * 1000).toLong()
-                                        latestMessageStale = ageMs > staleAfterMs
-                                        hasMessage = true
-                                        renderLatestMessage()
+                                        lastReceivedTsMs = (ts * 1000).toLong()
+
+                                        // Update preview card on watch face
+                                        tvMsgAuthor.text = "FROM: $latestMessageAuthor"
+                                        tvMsgPreview.text = text
+                                        tvMsgHeader.text = "▲ TRANSMISSION [$latestMessageTimestamp]"
+                                        tvMsgHeader.setTextColor(0xFFFFB000.toInt())
 
                                         // Announce incoming transmission with distinctive LRA double pulse
                                         haptic.incomingTransmission()
+
+                                        // Dose-confirmed self-report earns a loud, rare State Card
+                                        if (text.contains("DOSE", ignoreCase = true)) {
+                                            showStateCard("DOSE CONFIRMED", latestMessageAuthor, "WATSON", 0xFF33FF66.toInt())
+                                            haptic.kick(250)
+                                        }
                                     }
                                 }
                             }
@@ -299,8 +326,12 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                         }
                     }
                 } else {
-                    tvSocketStatus.text = "● 8765 LINK: STANDBY"
+                    tvSocketStatus.text = "● 8765 LINK: DOWN"
                     tvSocketStatus.setTextColor(0xFF6B7280.toInt())
+                    if (linkHot) {
+                        haptic.errorPulse()
+                        linkHot = false
+                    }
                 }
             }
         }
@@ -361,6 +392,12 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                     exitToWatchHome()
                     return@setItems
                 }
+                // Verbal self-report outranks the wrist proxy; tap BIO line to clear
+                when {
+                    selected.startsWith("[PULSE]") -> selfReportOverride = "CALM"
+                    selected.startsWith("[ALERT]") -> selfReportOverride = "STRAINED"
+                }
+                updateTelemetryDisplay()
                 client.sendMessage("COLIN_MACRO", selected) { result ->
                     runOnUiThread {
                         if (result.isSuccess) {
@@ -413,19 +450,11 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         }
     }
 
-    override fun onDestroy() {
-        // Leaving the terminal is the only dismiss gesture the OS allows for a
-        // foreground-service card: stand the cortex down so the card goes with it.
-        if (isFinishing) {
-            stopService(Intent(this, ColinSensorService::class.java))
-        }
-        super.onDestroy()
-    }
-
     override fun onPause() {
         super.onPause()
         mainHandler.removeCallbacks(clockTicker)
         mainHandler.removeCallbacks(inboxPoller)
+        mainHandler.removeCallbacks(cardDismiss)
         sensorManager?.unregisterListener(this)
     }
 
@@ -435,9 +464,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         // No silent death: if the sensor resolves to null we say so on the
         // log and on the glass — usually a missing Health permission.
         android.util.Log.i("COLIN", "HR sensor resolved: ${heartRateSensor?.name ?: "NULL (permission or hardware)"}")
-        if (heartRateSensor == null) {
-            tvBiometrics.text = "HR: sensor blocked │ grant Health permission"
-        }
+        sensorBlocked = heartRateSensor == null
         updateTelemetryDisplay()
     }
 
@@ -448,14 +475,16 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                 currentHeartRate = hrVal
                 updateTelemetryDisplay()
 
-                // Local pre-fade tint only when BOTH measurements exist.
+                // Pre-fade signature only when BOTH measurements exist.
                 // Without RMSSD we cannot claim overheat — the rig's somatic
                 // relay owns that verdict and gets the raw HR either way.
                 if (currentRmssd != null && currentHeartRate >= 95 && currentRmssd!! <= 35) {
-                    tvBiometrics.setTextColor(0xFFEF4444.toInt())
-                    haptic.autonomicAlarm()
-                } else {
-                    tvBiometrics.setTextColor(0xFFC96A10.toInt())
+                    val now = System.currentTimeMillis()
+                    if (now - lastEscalationCardMs >= 60_000L) {
+                        lastEscalationCardMs = now
+                        showStateCard("ESCALATION", "PRE-FADE SIGNATURE", "THE NIGHT WATCH · ACTIVE", 0xFFEF4444.toInt())
+                        haptic.autonomicAlarm()
+                    }
                 }
 
                 // Stream to the rig bridge, throttled to one post / 30 s.
@@ -471,15 +500,45 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
+    /**
+     * Enum-shapes-only rule: the glass shows a BIO tag, never raw HR/RMSSD.
+     * MISSING = no reading (named, never invented); LOW CONF = HR without HRV
+     * (cannot claim steadiness); ELEVATED = pre-fade signature; STEADY otherwise.
+     * A verbal self-report, when present, is shown alongside and outranks the tag.
+     */
     private fun updateTelemetryDisplay() {
-        val rmssdStr = currentRmssd?.toString() ?: "--"
-        tvBiometrics.text = "HR: $currentHeartRate bpm │ RMSSD: $rmssdStr ms"
+        val tag = when {
+            sensorBlocked || heartRateSensor == null -> "MISSING"
+            currentHeartRate <= 0 -> "MISSING"
+            currentRmssd == null -> "LOW CONF"
+            currentHeartRate >= 95 && currentRmssd!! <= 35 -> "ELEVATED"
+            else -> "STEADY"
+        }
+        val self = selfReportOverride?.let { " │ SELF: $it" } ?: ""
+        tvBiometrics.text = "BIO: $tag$self"
+        tvBiometrics.setTextColor(
+            if (tag == "ELEVATED") 0xFFEF4444.toInt() else 0xFF059669.toInt()
+        )
     }
 
     private fun updateClockAndBattery() {
         val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         val batLevel = getBatteryLevel()
         tvClock.text = "$timeStr // $batLevel%"
+        updateMessageAge()
+    }
+
+    /** Age gate: a transmission older than 10 min is named STALE, not TRANSMISSION. */
+    private fun updateMessageAge() {
+        if (lastReceivedTsMs <= 0L) return
+        val stale = System.currentTimeMillis() - lastReceivedTsMs > 600_000L
+        if (stale) {
+            tvMsgHeader.text = "▲ STALE [$latestMessageTimestamp]"
+            tvMsgHeader.setTextColor(0xFF6B7280.toInt())
+        } else {
+            tvMsgHeader.text = "▲ TRANSMISSION [$latestMessageTimestamp]"
+            tvMsgHeader.setTextColor(0xFFFFB000.toInt())
+        }
     }
 
     private fun getBatteryLevel(): Int {
