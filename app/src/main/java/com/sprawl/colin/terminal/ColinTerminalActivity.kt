@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -116,8 +117,9 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 2026-12-10: lock portrait — wrist rotation was spinning the kiosk face
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        // Kiosk face: never let wrist rotation spin the terminal. Manifest locks
+        // portrait; these hooks re-assert it if the system tries to rotate anyway.
+        forcePortrait()
         setContentView(R.layout.activity_colin_terminal)
 
         haptic = HapticEngine(this)
@@ -147,6 +149,20 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
             && !ColinSensorService.isRunning) {
             startForegroundService(Intent(this, ColinSensorService::class.java))
         }
+    }
+
+    private fun forcePortrait() {
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        forcePortrait()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        forcePortrait()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -462,6 +478,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        forcePortrait()
         mainHandler.post(clockTicker)
         mainHandler.post(inboxPoller)
         heartRateSensor?.let {
