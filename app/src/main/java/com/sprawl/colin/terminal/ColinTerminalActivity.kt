@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.res.Configuration
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -87,12 +88,13 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private var latestMessageFullText: String = "Rig link armed on port 8765. Zero syntax defects in active daemons."
     private var latestMessageTimestamp: String = "13:00:00"
     private var lastReceivedTsMs: Long = 0L          // 0 = nothing received yet
-    private var linkHot: Boolean = true              // for LINK: DOWN transition pulse
+    private var linkHot: Boolean = false             // only true after a successful poll
     private var lastEscalationCardMs: Long = 0L     // throttle: loud card max 1x / 60s
 
     // Health enum state. Raw values never touch the glass; the relay keeps them.
     private var sensorBlocked: Boolean = false
     private var selfReportOverride: String? = null // verbal self-report outranks wrist proxies
+    private var rigSomaticTag: String? = null      // rig-pushed verdict outranks local proxies
 
     private val cardDismiss = object : Runnable {
         override fun run() { dismissStateCard() }
@@ -115,8 +117,9 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 2026-12-10: lock portrait — wrist rotation was spinning the kiosk face
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        // Kiosk face: never let wrist rotation spin the terminal. Manifest locks
+        // portrait; these hooks re-assert it if the system tries to rotate anyway.
+        forcePortrait()
         setContentView(R.layout.activity_colin_terminal)
 
         haptic = HapticEngine(this)
@@ -146,6 +149,20 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
             && !ColinSensorService.isRunning) {
             startForegroundService(Intent(this, ColinSensorService::class.java))
         }
+    }
+
+    private fun forcePortrait() {
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        forcePortrait()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        forcePortrait()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -313,6 +330,24 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                                         // Announce incoming transmission with distinctive LRA double pulse
                                         haptic.incomingTransmission()
 
+                                        // Rig-owned somatic verdict: Wear HR gives samples, not IBIs,
+                                        // so RMSSD is never measured on-watch. Parse [SOMATIC] tags back.
+                                        if (text.startsWith("[SOMATIC]", ignoreCase = true)) {
+                                            val verdict = text.removePrefix("[SOMATIC]").trim().uppercase()
+                                            if (verdict in listOf("STEADY", "ELEVATED", "LOW CONF", "MISSING")) {
+                                                rigSomaticTag = verdict
+                                                updateTelemetryDisplay()
+                                                if (verdict == "ELEVATED") {
+                                                    val now = System.currentTimeMillis()
+                                                    if (now - lastEscalationCardMs >= 60_000L) {
+                                                        lastEscalationCardMs = now
+                                                        showStateCard("ESCALATION", "RIG VERDICT: $verdict", "THE NIGHT WATCH · ACTIVE", 0xFFEF4444.toInt())
+                                                        haptic.autonomicAlarm()
+                                                    }
+                                                }
+                                            }
+                                        }
+
                                         // Dose-confirmed self-report earns a loud, rare State Card
                                         if (text.contains("DOSE", ignoreCase = true)) {
                                             showStateCard("DOSE CONFIRMED", latestMessageAuthor, "WATSON", 0xFF33FF66.toInt())
@@ -443,6 +478,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
     override fun onResume() {
         super.onResume()
+        forcePortrait()
         mainHandler.post(clockTicker)
         mainHandler.post(inboxPoller)
         heartRateSensor?.let {
@@ -487,10 +523,10 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
                     }
                 }
 
-                // Stream to the rig bridge, throttled to one post / 30 s.
-                // pushTelemetry threads itself; rmssd null = honest absence.
+                // Stream to the rig bridge only when the foreground service is not
+                // already streaming, otherwise HR is posted twice per interval.
                 val now = System.currentTimeMillis()
-                if (now - lastTelemetryPostMs >= 30_000L) {
+                if (!ColinSensorService.isRunning && now - lastTelemetryPostMs >= 30_000L) {
                     lastTelemetryPostMs = now
                     client.pushTelemetry(hrVal, currentRmssd) { }
                 }
@@ -507,13 +543,14 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
      * A verbal self-report, when present, is shown alongside and outranks the tag.
      */
     private fun updateTelemetryDisplay() {
-        val tag = when {
+        val localTag = when {
             sensorBlocked || heartRateSensor == null -> "MISSING"
             currentHeartRate <= 0 -> "MISSING"
-            currentRmssd == null -> "LOW CONF"
-            currentHeartRate >= 95 && currentRmssd!! <= 35 -> "ELEVATED"
-            else -> "STEADY"
+            // No RMSSD exists on this hardware path; until the rig pushes a
+            // verdict, an HR reading is honestly LOW CONF, never invented STEADY.
+            else -> "LOW CONF"
         }
+        val tag = rigSomaticTag ?: localTag
         val self = selfReportOverride?.let { " │ SELF: $it" } ?: ""
         tvBiometrics.text = "BIO: $tag$self"
         tvBiometrics.setTextColor(
@@ -524,7 +561,8 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private fun updateClockAndBattery() {
         val timeStr = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
         val batLevel = getBatteryLevel()
-        tvClock.text = "$timeStr // $batLevel%"
+        val batText = if (batLevel >= 0) "$batLevel%" else "--%"
+        tvClock.text = "$timeStr // $batText"
         updateMessageAge()
     }
 
@@ -546,7 +584,7 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         val status = registerReceiver(null, filter)
         val level = status?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = status?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        return if (level >= 0 && scale > 0) (level * 100) / scale else 82
+        return if (level >= 0 && scale > 0) (level * 100) / scale else -1
     }
 
     private fun showIpConfigDialog() {

@@ -34,6 +34,7 @@
             android:exported="true"
             android:launchMode="singleTask"
             android:screenOrientation="portrait"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
             android:taskAffinity="">
             
             <!-- Standard App Drawer Launcher Intent -->
