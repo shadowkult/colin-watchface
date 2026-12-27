@@ -60,6 +60,10 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
     private lateinit var tvMsgPreview: TextView
     private lateinit var btnDictate: Button
     private lateinit var btnMacros: Button
+    private lateinit var btnTxt: Button
+    private lateinit var tvHr: TextView
+    private lateinit var tvMsgClose: TextView
+    private lateinit var tvMsgsRestore: TextView
 
     // Layer 3 Views (State Card)
     private lateinit var layoutStateCard: LinearLayout
@@ -189,6 +193,10 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         tvMsgPreview = findViewById(R.id.tvMsgPreview)
         btnDictate = findViewById(R.id.btnDictate)
         btnMacros = findViewById(R.id.btnMacros)
+        btnTxt = findViewById(R.id.btnTxt)
+        tvHr = findViewById(R.id.tvHr)
+        tvMsgClose = findViewById(R.id.tvMsgClose)
+        tvMsgsRestore = findViewById(R.id.tvMsgsRestore)
 
         // Layer 2
         layoutReaderView = findViewById(R.id.layoutReaderView)
@@ -241,6 +249,21 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
 
         btnMacros.setOnClickListener {
             showMacroDialog()
+        }
+
+        // TXT: free-text instruction to the rig over LAN (POST /msg on :8765)
+        btnTxt.setOnClickListener {
+            showTxtDialog()
+        }
+
+        // Clean mode: hide the transmission box, show time + HR + basics only
+        tvMsgClose.setOnClickListener {
+            enterCleanMode()
+            haptic.tap()
+        }
+        tvMsgsRestore.setOnClickListener {
+            exitCleanMode()
+            haptic.tap()
         }
 
         // Long press clock header to reconfigure IP
@@ -413,6 +436,8 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
             "[ACK] Somatics nominal & synchronized",
             "[ALERT] Pre-fade corridor detected (pacing needed)",
             "[CMD] Halt active inference stream",
+            "[CMD] Ping ledger beat",
+            "[CMD] Request drift check vs baseline",
             "[STATUS] Request full Council state",
             "[BIO] Syncing fresh PPG snapshot",
             "[PULSE] Rhythm steady, proceeding with sprint",
@@ -556,6 +581,53 @@ class ColinTerminalActivity : Activity(), SensorEventListener {
         tvBiometrics.setTextColor(
             if (tag == "ELEVATED") 0xFFEF4444.toInt() else 0xFF059669.toInt()
         )
+        // Clean mode shows pulse as what it measures (permitted by the wrist-confidence
+        // ruling); NO BEAT is named, never invented. Sculptor-requested exception to
+        // the enum-only glass default, 2026-12-27.
+        tvHr.text = if (currentHeartRate > 0) "HR $currentHeartRate" else "HR NO BEAT"
+    }
+
+    /** Clean mode: transmission box hidden, face collapses to time + HR + basics. */
+    private fun enterCleanMode() {
+        boxIncomingMessage.visibility = View.GONE
+        tvMsgsRestore.visibility = View.VISIBLE
+        tvHr.visibility = View.VISIBLE
+    }
+
+    private fun exitCleanMode() {
+        boxIncomingMessage.visibility = View.VISIBLE
+        tvMsgsRestore.visibility = View.GONE
+        tvHr.visibility = View.GONE
+    }
+
+    /** Free-text wrist -> rig message. POST /msg via RigClient; LAN only. */
+    private fun showTxtDialog() {
+        val input = EditText(this).apply {
+            setTextColor(0xFF33FF66.toInt())
+            setText("")
+            textSize = 12f
+            isSingleLine = true
+        }
+        AlertDialog.Builder(this)
+            .setTitle("TXT -> RIG :8765")
+            .setView(input)
+            .setPositiveButton("SEND") { _, _ ->
+                val text = input.text.toString().trim()
+                if (text.isEmpty()) return@setPositiveButton
+                client.sendMessage("COLIN_TXT", text) { result ->
+                    runOnUiThread {
+                        if (result.isSuccess) {
+                            haptic.tap()
+                            showStateCard("SENT", "TXT -> RIG", "COLIN · TXT", 0xFF33FF66.toInt())
+                        } else {
+                            haptic.errorPulse()
+                            showStateCard("SEND FAIL", "NO BRIDGE?", "COLIN · TXT", 0xFFEF4444.toInt())
+                        }
+                    }
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun updateClockAndBattery() {

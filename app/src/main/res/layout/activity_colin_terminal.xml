@@ -66,6 +66,18 @@
             android:fontFamily="monospace"
             android:layout_marginTop="2dp" />
 
+        <!-- Clean-mode HR line: pulse reported as what it measures; NO BEAT if absent -->
+        <TextView
+            android:id="@+id/tvHr"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="HR --"
+            android:textColor="#059669"
+            android:textSize="11sp"
+            android:fontFamily="monospace"
+            android:visibility="gone"
+            android:layout_marginTop="2dp" />
+
         <!-- Subtle phosphor divider -->
         <View
             android:layout_width="130dp"
@@ -86,15 +98,37 @@
             android:clickable="true"
             android:focusable="true">
 
-            <TextView
-                android:id="@+id/tvMsgHeader"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="▲ NO TRANSMISSION"
-                android:textColor="#ffb000"
-                android:textSize="9sp"
-                android:textStyle="bold"
-                android:fontFamily="monospace" />
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/tvMsgHeader"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="▲ NO TRANSMISSION"
+                    android:textColor="#ffb000"
+                    android:textSize="9sp"
+                    android:textStyle="bold"
+                    android:fontFamily="monospace" />
+
+                <!-- Clean-mode control: hides the transmission box -->
+                <TextView
+                    android:id="@+id/tvMsgClose"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="✕"
+                    android:textColor="#f87171"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:fontFamily="monospace"
+                    android:padding="6dp"
+                    android:clickable="true"
+                    android:focusable="true" />
+            </LinearLayout>
 
             <TextView
                 android:id="@+id/tvMsgAuthor"
@@ -131,6 +165,22 @@
                 android:layout_marginTop="3dp" />
         </LinearLayout>
 
+        <!-- Clean-mode restore chip: shown when the transmission box is hidden -->
+        <TextView
+            android:id="@+id/tvMsgsRestore"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="[ MSGS ▾ ]"
+            android:textColor="#ffb000"
+            android:textSize="10sp"
+            android:fontFamily="monospace"
+            android:padding="6dp"
+            android:visibility="gone"
+            android:clickable="true"
+            android:focusable="true"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp" />
+
         <!-- Bottom action targets: 44dp tall (Wear touch-target floor) -->
         <LinearLayout
             android:id="@+id/layoutActionButtons"
@@ -160,6 +210,18 @@
                 android:layout_weight="1"
                 android:text="💬 MACROS"
                 android:textColor="#fbbf24"
+                android:background="@drawable/terminal_btn_bg"
+                android:textSize="11sp"
+                android:fontFamily="monospace"
+                android:layout_marginStart="4dp" />
+
+            <Button
+                android:id="@+id/btnTxt"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:text="✏ TXT"
+                android:textColor="#7dd3fc"
                 android:background="@drawable/terminal_btn_bg"
                 android:textSize="11sp"
                 android:fontFamily="monospace"
